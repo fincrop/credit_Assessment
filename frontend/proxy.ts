@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyJWT } from './app/lib/jwt';
+import { canAccessPath, homeFor, normalizeRole } from './app/lib/access';
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -43,6 +44,15 @@ export async function proxy(request: NextRequest) {
     const loginUrl = new URL('/login', request.url);
     loginUrl.searchParams.set('callbackUrl', pathname);
     return NextResponse.redirect(loginUrl);
+  }
+
+  // Role gate: the same table that builds the sidebar (app/lib/access.ts).
+  const role = normalizeRole(payload.role);
+  if (!canAccessPath(role, pathname)) {
+    if (pathname.startsWith('/api/')) {
+      return NextResponse.json({ error: 'Not available for this account' }, { status: 403 });
+    }
+    return NextResponse.redirect(new URL(homeFor(role), request.url));
   }
 
   return NextResponse.next();

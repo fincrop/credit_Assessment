@@ -1,22 +1,31 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Inter, JetBrains_Mono, Space_Grotesk } from "next/font/google";
 import "./globals.css";
 import ReduxProvider from "./components/providers/ReduxProvider";
 import AuthProvider from "./components/providers/AuthProvider";
+import AppShell from "./components/shell/AppShell";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+const inter = Inter({
+  variable: "--font-inter",
   subsets: ["latin"],
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
+// Both are variable fonts: load each as one file, no weight list. A weight
+// list makes several font files per family, which the Turbopack dev server
+// fails to resolve ("next/font/google queries have exactly one entry").
+const spaceGrotesk = Space_Grotesk({
+  variable: "--font-space-grotesk",
+  subsets: ["latin"],
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  variable: "--font-jetbrains-mono",
   subsets: ["latin"],
 });
 
 export const metadata: Metadata = {
-  title: "AgriCredit Platform",
-  description: "AgriStack data acquisition and farmer credit assessment",
+  title: "Zucarto",
+  description: "Farm intelligence for lenders, agribusinesses and regional teams",
 };
 
 export default function RootLayout({
@@ -27,7 +36,7 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased`}
+        className={`${inter.variable} ${spaceGrotesk.variable} ${jetbrainsMono.variable} antialiased`}
       >
         {/* First tab stop on every page. A dashboard with a long farm list
             is otherwise ~40 tabs deep before the content starts. */}
@@ -36,7 +45,7 @@ export default function RootLayout({
         </a>
         <ReduxProvider>
           <AuthProvider>
-            <div id="main">{children}</div>
+            <AppShell>{children}</AppShell>
           </AuthProvider>
         </ReduxProvider>
       </body>

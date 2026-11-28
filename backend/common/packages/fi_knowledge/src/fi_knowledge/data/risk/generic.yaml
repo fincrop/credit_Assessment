@@ -1,0 +1,28 @@
+# Generic stage x weather risk rules, for any crop with no rule of the same kind
+# in its packs (fi_core.risk.rules_for). They keep a crop or a place without a
+# pack from going silent, and they are deliberately conservative: long runs of
+# clearly favourable weather only. status: template = generic, not reviewed.
+# Risk windows, never detections.
+rules:
+  - id: GEN-FOLIAR-DISEASE
+    source: GEN-PEST-WEATHER
+    status: template
+    note: Prolonged humid, mild weather on a closed canopy favours most foliar fungal diseases
+    kind: disease_risk_window
+    agent: foliar fungal disease
+    stages: [vegetative, tillering, squaring, flowering, reproductive, heading, boll, boll_development, boll_opening, pod fill, fill, grain fill]
+    day: {rh_min: 85, tmean_min: 18, tmean_max: 30}
+    min_run_days: 3
+    high_run_days: 6
+    expires_days: 5
+  - id: GEN-SUCKING-PEST
+    source: GEN-PEST-WEATHER
+    status: template
+    note: Warm, dry spells build up sucking pests (aphids, jassids, thrips, whitefly)
+    kind: pest_risk_window
+    agent: sucking pests
+    stages: [vegetative, tillering, squaring, flowering, reproductive, heading, boll, boll_development]
+    day: {tmax_min: 28, tmax_max: 38, rh_min: 40, rh_max: 75, rain_max_mm: 2}
+    min_run_days: 6
+    high_run_days: 12
+    expires_days: 5

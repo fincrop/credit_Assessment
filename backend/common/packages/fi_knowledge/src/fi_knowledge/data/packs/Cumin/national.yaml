@@ -1,0 +1,56 @@
+# Hand-written WP1.10 draft pack. Every block cites sources/registry.csv IDs ("+" = several).
+# status: draft = sourced, NOT yet reviewed by an agronomist. Do not raise to reviewed without sign-off.
+# National cumin knowledge is a template only: stage bands are generic until sourced.
+schema_version: 1
+crop: Cumin
+level: national
+scope_id: national
+common:
+  risk_rules:
+    - id: CMN-BLIGHT
+      source: KK-CCSHAU-2005-CUMIN-BLIGHT+GEN-PEST-WEATHER
+      status: template
+      note: "Cloudy, humid days at flowering and seed set trigger cumin blight quickly"
+      kind: disease_risk_window
+      agent: alternaria blight
+      stages: [reproductive, fill]
+      day: {rh_min: 80, tmean_min: 15, tmean_max: 25}
+      min_run_days: 2
+      high_run_days: 4
+      expires_days: 7
+    - id: CMN-APHID
+      source: GEN-PEST-WEATHER
+      status: template
+      note: "Mild weather from vegetative growth to flowering builds aphid"
+      kind: pest_risk_window
+      agent: aphid
+      stages: [vegetative, reproductive]
+      day: {tmean_min: 15, tmean_max: 25, rh_min: 50, rh_max: 85, rain_max_mm: 2}
+      min_run_days: 5
+      high_run_days: 10
+      expires_days: 5
+  calendar:
+    source: KK-2016-CUMIN-PATAN
+    status: draft
+    note: "About 120-125 days to maturity (Patan, North Gujarat). Single source; cumin is grown mainly in Gujarat and Rajasthan"
+    season_days: [120, 122, 125]
+  stages:
+    source: TEMPLATE-DEFAULT-STAGES
+    status: template
+    bands:
+      - [0.0, 0.12, emergence]
+      - [0.12, 0.4, vegetative]
+      - [0.4, 0.7, reproductive]
+      - [0.7, 0.88, fill]
+      - [0.88, 1.01, maturity]
+seasons:
+  rabi:
+    calendar:
+      source: LEGACY-ENGINE
+      status: template
+      monitor_start: [9, 15]
+      sowing_search:
+        search_from: [9, 15]
+        search_to: [12, 31]
+        irrigated_from: [9, 15]
+        peak_search_from: [9, 15]

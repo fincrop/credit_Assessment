@@ -35,10 +35,6 @@ yarn-error.log*
 .env*
 !.env.example
 
-# local Lambda secrets / large deploy artifacts
-infra/agristack-lambda/.proxy-secret.local
-infra/agristack-lambda/function.zip
-
 # --- Conda / local Python environments (do not commit) ---
 .conda/
 env/
@@ -73,18 +69,26 @@ next-env.d.ts
 # LGD download / unpack scratch (village CSV is ~66MB)
 frontend/scripts/lgd_tmp/
 
-# Crop classifier training intermediates. 01_scenes_raw.parquet is the
-# expensive artifact (hours of Earth Engine time) but it is regenerable and
-# far too large for git; shards/ holds ~750 partial files.
-Crop_classification_model/data/
-Crop_classification_model/reports/*.png
-Crop_classification_model/reports/*.csv
-Crop_classification_model/models/*.joblib
-
-# Crop_Monitoring raster engine: per-scene satellite cache and run outputs (large, regenerable)
-Crop_Monitoring/cache/
-Crop_Monitoring/outputs/
 Village_maps/
 
 # One-off client projects (e.g. Maharashtra RC reports, Kharif 2026): self-contained, kept out of git
 projects/
+
+# KrishiKosh discovery cache (abstracts; local reading only, never commit)
+.cache/
+
+# ---- Component layout (26 Nov 2026): same rules at the new paths ----
+backend/agristack/lambda/.proxy-secret.local
+backend/agristack/lambda/function.zip
+backend/agristack/lambda/node_modules/
+backend/classification_monitoring/classification_model/data/
+backend/classification_monitoring/classification_model/reports/*.png
+backend/classification_monitoring/classification_model/reports/*.csv
+backend/classification_monitoring/classification_model/models/*.joblib
+backend/classification_monitoring/crop_monitoring/cache/
+backend/classification_monitoring/crop_monitoring/outputs/
+# Farm Monitoring local GeoTIFF archive (the durable copy lives in the Supabase bucket)
+backend/farm_monitoring/archive/
+
+# Service-account keys and other local secrets (backend/secrets/)
+backend/secrets/

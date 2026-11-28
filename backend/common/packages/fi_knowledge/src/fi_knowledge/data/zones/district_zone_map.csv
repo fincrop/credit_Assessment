@@ -1,0 +1,10 @@
+state,district,district_aliases,taluka,zone_id,lgd_district,source,status
+Maharashtra,Chhatrapati Sambhajinagar,Aurangabad,,MH-marathwada,,Marathwada division membership,reviewed
+Maharashtra,Jalna,,,MH-marathwada,,Marathwada division membership,reviewed
+Maharashtra,Beed,Bid,,MH-marathwada,,Marathwada division membership,reviewed
+Maharashtra,Latur,,,MH-marathwada,,Marathwada division membership,reviewed
+Maharashtra,Dharashiv,Osmanabad,,MH-marathwada,,Marathwada division membership,reviewed
+Maharashtra,Nanded,,,MH-marathwada,,Marathwada division membership,reviewed
+Maharashtra,Parbhani,,,MH-marathwada,,Marathwada division membership,reviewed
+Maharashtra,Hingoli,,,MH-marathwada,,Marathwada division membership,reviewed
+Gujarat,Rajkot,,,GJ-north-saurashtra,,"Gujarat NARP zoning, to verify (some talukas may sit in South Saurashtra)",draft

@@ -1,0 +1,38 @@
+# Docker build context is the repo root (render.yaml -> backend/Dockerfile).
+# Send nothing by default, then allow only what the API image copies.
+*
+!backend/environment.yml
+!backend/requirements.txt
+!backend/app.py
+!backend/sitepaths.py
+!backend/common
+!backend/credit_assessment
+!backend/farm_monitoring
+!backend/classification_monitoring/__init__.py
+!backend/classification_monitoring/api.py
+!backend/classification_monitoring/classification_runner.py
+!backend/classification_monitoring/classification_export.py
+!backend/classification_monitoring/monitoring_runner.py
+!backend/classification_monitoring/monitoring_export.py
+!backend/classification_monitoring/classification
+!backend/classification_monitoring/crop_monitoring/src
+!backend/classification_monitoring/crop_monitoring/reference
+!backend/classification_monitoring/evaluation/reference/district_yields.csv
+
+# Excluded inside the allowed folders
+**/__pycache__
+**/*.pyc
+**/*.pyo
+**/*.egg-info
+**/.pytest_cache
+**/.env
+**/.env.*
+**/gee_service_account.json
+backend/secrets
+**/*.log
+**/tests
+**/archive
+backend/credit_assessment/outputs
+backend/credit_assessment/scripts/devtools
+backend/common/scripts
+backend/common/.cache

@@ -2,7 +2,7 @@
 # Set MONGODB_URI (and optional API_SERVICE_KEY) in the dashboard — do not commit secrets.
 #
 # Two services from one repo:
-#   - agri-credit-pipeline-api  (Docker / FastAPI under backend/Credit_assessment)
+#   - agri-credit-pipeline-api  (Docker / FastAPI gateway under backend/: all four components)
 #   - agri-credit-frontend      (Node / Next.js in frontend/)
 #
 # buildFilter limits redeploys: frontend-only pushes skip the API Docker rebuild (and vice versa).
@@ -11,13 +11,26 @@ services:
   - type: web
     name: agri-credit-pipeline-api
     runtime: docker
-    dockerfilePath: ./backend/Credit_assessment/Dockerfile
-    dockerContext: ./backend/Credit_assessment
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: .
     plan: free
     healthCheckPath: /health
     buildFilter:
       paths:
-        - backend/Credit_assessment/**
+        - backend/app.py
+        - backend/sitepaths.py
+        - backend/Dockerfile
+        - backend/requirements.txt
+        - backend/environment.yml
+        - backend/common/**
+        - backend/credit_assessment/**
+        - backend/farm_monitoring/**
+        - backend/classification_monitoring/*.py
+        - backend/classification_monitoring/classification/**
+        - backend/classification_monitoring/crop_monitoring/src/**
+        - backend/classification_monitoring/crop_monitoring/reference/**
+        - backend/classification_monitoring/evaluation/reference/district_yields.csv
+        - .dockerignore
         - render.yaml
     envVars:
       - key: MONGODB_URI
@@ -32,6 +45,16 @@ services:
         value: "*"
       # - key: API_SERVICE_KEY
       #   sync: false
+      # Farm Monitoring storage (Supabase): records in Postgres (used when DATABASE_URL is set,
+      # else MongoDB), per-timestamp GeoTIFFs in the bucket (else a local folder)
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_KEY
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: STORAGE_BUCKET
+        value: farm-monitoring
 
   - type: web
     name: agri-credit-frontend

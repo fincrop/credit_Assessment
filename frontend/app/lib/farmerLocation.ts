@@ -8,6 +8,14 @@ export type FarmerPlotSummary = {
   farm_name?: string;
   primary_crop?: string | null;
   area_ha?: number | null;
+  /** Latest assessment's score for this plot (0–100 index); null when not scored. */
+  index_score?: number | null;
+  risk_category?: string | null;
+  /** Why the plot was not scored: `error:`, `not_agricultural:`, `insufficient_observation`… */
+  skipped_reason?: string | null;
+  confidence_gate?: number | null;
+  /** The plot appears in the latest assessment (scored or skipped). */
+  assessed?: boolean;
 };
 
 export type FarmerListItem = {

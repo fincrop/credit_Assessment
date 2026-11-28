@@ -1,0 +1,15 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "fi-knowledge"
+version = "0.1.0"
+description = "Farm Intelligence Knowledge Library: crop x zone x season packs (data only)"
+requires-python = ">=3.11"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+fi_knowledge = ["data/**/*"]

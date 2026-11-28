@@ -1,0 +1,14 @@
+# Hand-written WP1.10 draft pack. Every block cites sources/registry.csv IDs ("+" = several).
+# status: draft = sourced, NOT yet reviewed by an agronomist. Do not raise to reviewed without sign-off.
+schema_version: 1
+crop: Gram
+level: zone
+scope_id: GJ-north-saurashtra
+seasons:
+  rabi:
+    calendar:
+      source: KK-JAU-2022-GRAM-DOS+KK-JAU-2023-GRAM-THERMAL
+      status: draft
+      note: "Sowing early Oct - late Nov tested at JAU Junagadh; 8 Nov gave the highest yield (2016-17)"
+      sow_months: [10, 11]
+      onset_anchor: false

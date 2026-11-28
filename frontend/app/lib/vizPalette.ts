@@ -4,7 +4,7 @@
  * Every set here was run through the data-viz palette validator against this
  * app's actual surface (#F5F2EB), not the validator's default white. A palette
  * validated on white is not validated for this app. Re-run before changing any
- * value; the commands are in FRONTEND-ENHANCEMENTS.md Appendix A.
+ * value; the commands are in docs/archive/FRONTEND-ENHANCEMENTS.md Appendix A.
  *
  * Colour is assigned by the JOB the data does, never by what looks nice:
  *

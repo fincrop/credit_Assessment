@@ -1,0 +1,14 @@
+# Hand-written WP1.10 draft pack. Every block cites sources/registry.csv IDs ("+" = several).
+# status: draft = sourced, NOT yet reviewed by an agronomist. Do not raise to reviewed without sign-off.
+schema_version: 1
+crop: Wheat
+level: zone
+scope_id: GJ-north-saurashtra
+seasons:
+  rabi:
+    calendar:
+      source: KK-JAU-2017-WHEAT-DOS+KK-AAU-2003-WHEAT-MODEL
+      status: draft
+      note: "Sowing 5 Nov - 5 Dec tested at JAU Junagadh; 15 Nov optimum (JAU 2017, AAU 2003). Irrigated rabi: not onset-anchored"
+      sow_months: [11, 12]
+      onset_anchor: false

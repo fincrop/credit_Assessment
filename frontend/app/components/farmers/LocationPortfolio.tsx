@@ -26,7 +26,7 @@ function StatChip({
   return (
     <div className="rounded-lg bg-paper/80 px-3 py-2">
       <p className="text-[10px] uppercase tracking-wider font-semibold text-ink-muted">{label}</p>
-      <p className="text-xl font-bold text-stone-900 tabular-nums leading-tight mt-0.5">{value}</p>
+      <p className="text-xl font-bold text-ink tabular-nums leading-tight mt-0.5">{value}</p>
       {hint && <p className="text-[10px] text-ink-muted mt-0.5 truncate">{hint}</p>}
     </div>
   );
@@ -58,11 +58,11 @@ function LocationBars({
               onClick={() => onSelect(b.key)}
               aria-pressed={active}
               className={`w-full text-left rounded-lg px-2 py-1.5 transition-colors ${
-                active ? 'bg-emerald-50 ring-1 ring-emerald-300' : 'hover:bg-paper/90'
+                active ? 'bg-ok-bg ring-1 ring-accent/40' : 'hover:bg-paper/90'
               }`}
             >
               <div className="flex items-baseline justify-between gap-2 mb-1">
-                <span className="text-[13px] font-medium text-stone-800 truncate">{b.key}</span>
+                <span className="text-[13px] font-medium text-ink truncate">{b.key}</span>
                 <span className="text-[11px] text-ink-muted shrink-0 tabular-nums">
                   {b.farmerCount} · {b.farmCount} farms
                 </span>
@@ -157,8 +157,8 @@ export function LocationPortfolio({ farmers }: { farmers: FarmerListItem[] }) {
   return (
     <div className="grid lg:grid-cols-[minmax(280px,36%)_1fr] gap-x-5 gap-y-4 items-start">
       <div className="lg:col-start-1 lg:row-start-1">
-        <h2 className="text-xl font-bold text-stone-900 tracking-tight">Portfolio summary</h2>
-        <p className="text-sm text-stone-500 mt-1 leading-relaxed">
+        <h2 className="text-xl font-bold text-ink tracking-tight">Portfolio summary</h2>
+        <p className="text-sm text-ink-muted mt-1 leading-relaxed">
           Filter by state, then district. Widgets and the location chart sit on the left; matching
           farms on the right.
         </p>
@@ -166,8 +166,8 @@ export function LocationPortfolio({ farmers }: { farmers: FarmerListItem[] }) {
 
       <div className="lg:col-start-2 lg:row-start-1 flex items-start justify-between gap-4 min-w-0">
         <div className="min-w-0">
-          <h3 className="text-xl font-bold text-stone-900 tracking-tight">{farmsTitle}</h3>
-          <p className="text-sm text-stone-500 mt-1 leading-relaxed">
+          <h3 className="text-xl font-bold text-ink tracking-tight">{farmsTitle}</h3>
+          <p className="text-sm text-ink-muted mt-1 leading-relaxed">
             {filtered.length} farmer{filtered.length === 1 ? '' : 's'}
             {selectedState && !selectedDistrict ? ' in this state — pick a district to narrow' : ''}
             {selectedDistrict ? ' in this district' : ''}
@@ -177,7 +177,7 @@ export function LocationPortfolio({ farmers }: { farmers: FarmerListItem[] }) {
         </div>
         <Link
           href="/farmer/farms"
-          className="text-sm font-medium text-emerald-700 hover:text-emerald-800 shrink-0 pt-1"
+          className="text-sm font-medium text-accent hover:text-accent shrink-0 pt-1"
         >
           Manage all →
         </Link>
@@ -207,13 +207,13 @@ export function LocationPortfolio({ farmers }: { farmers: FarmerListItem[] }) {
               <p className="text-[10px] uppercase tracking-wider font-semibold text-ink-muted">
                 {selectedState ? 'Districts' : 'States'}
               </p>
-              <div className="flex items-center gap-1 text-[13px] font-semibold text-stone-900 mt-0.5 min-w-0">
+              <div className="flex items-center gap-1 text-[13px] font-semibold text-ink mt-0.5 min-w-0">
                 {selectedState ? (
                   <>
                     <button
                       type="button"
                       onClick={backToStates}
-                      className="text-emerald-700 hover:text-emerald-800 font-semibold shrink-0"
+                      className="text-accent hover:text-accent font-semibold shrink-0"
                     >
                       States
                     </button>
@@ -246,7 +246,7 @@ export function LocationPortfolio({ farmers }: { farmers: FarmerListItem[] }) {
       <div className="lg:col-start-2 lg:row-start-2 relative min-h-0 lg:self-stretch">
         <div className="lg:absolute lg:inset-0 flex flex-col min-h-0 overflow-hidden rounded-xl border border-rule bg-white shadow-card">
           {filtered.length === 0 ? (
-            <div className="px-6 py-10 text-center text-sm text-stone-500">No farmers in this location.</div>
+            <div className="px-6 py-10 text-center text-sm text-ink-muted">No farmers in this location.</div>
           ) : (
             <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
               <FarmerFarmsTable farmers={filtered} compact />

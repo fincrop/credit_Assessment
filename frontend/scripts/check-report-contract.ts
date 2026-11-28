@@ -14,9 +14,9 @@
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { ReportResponse } from '../app/types/report';
-import { hasSection, trendLabel } from '../app/lib/reportClient';
-import { riskViewFromReport, captionsFromReport } from '../app/lib/reportView';
+import type { ReportResponse } from '../app/(credit-assessment)/_lib/types/report';
+import { hasSection, trendLabel } from '../app/(credit-assessment)/_lib/reportClient';
+import { riskViewFromReport, captionsFromReport } from '../app/(credit-assessment)/_lib/reportView';
 
 const raw = JSON.parse(
   readFileSync(join(import.meta.dirname, 'report_sample.json'), 'utf8')

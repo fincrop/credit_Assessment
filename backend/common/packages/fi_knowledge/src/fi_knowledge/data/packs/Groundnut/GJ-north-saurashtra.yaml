@@ -1,0 +1,14 @@
+# Hand-written WP1.10 draft pack. Every block cites sources/registry.csv IDs ("+" = several).
+# status: draft = sourced, NOT yet reviewed by an agronomist. Do not raise to reviewed without sign-off.
+schema_version: 1
+crop: Groundnut
+level: zone
+scope_id: GJ-north-saurashtra
+seasons:
+  kharif:
+    calendar:
+      source: KK-JAU-2006-GNUT-CROPGRO
+      status: draft
+      note: "Trial at JAU Junagadh (South Saurashtra): sowing at normal monsoon onset (18 June) best. Applied to North Saurashtra pending a local source"
+      sow_months: [6, 7]
+      onset_anchor: true

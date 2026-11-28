@@ -36,7 +36,8 @@ const keys = Object.keys(manifest);
 
 let failures = 0;
 for (const suffix of REQUIRED_ROUTE_SUFFIXES) {
-  const found = keys.some((k) => k.includes(suffix));
+  // Route groups, e.g. api/(agristack)/token, do not change the URL: compare without them.
+  const found = keys.some((k) => k.replace(/\/\([^/)]+\)/g, '').includes(suffix));
   if (!found) {
     console.error(`check-api-routes: missing handler */${suffix}`);
     failures += 1;

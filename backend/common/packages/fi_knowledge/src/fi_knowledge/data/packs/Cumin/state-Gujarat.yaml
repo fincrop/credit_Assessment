@@ -1,0 +1,14 @@
+# Hand-written WP1.10 draft pack. Every block cites sources/registry.csv IDs ("+" = several).
+# status: draft = sourced, NOT yet reviewed by an agronomist. Do not raise to reviewed without sign-off.
+schema_version: 1
+crop: Cumin
+level: state
+scope_id: Gujarat
+seasons:
+  rabi:
+    calendar:
+      source: KK-AAU-1994-CUMIN-WILT+KK-CCSHAU-2005-CUMIN-BLIGHT
+      status: draft
+      note: "Gujarat: sowing by 31 Oct reduces wilt (AAU 1994); trials span 20 Oct - 5 Dec (Haryana). No Saurashtra source yet"
+      sow_months: [10, 12]
+      onset_anchor: false

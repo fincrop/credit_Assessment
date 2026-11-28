@@ -1,46 +1,73 @@
 @import "tailwindcss";
 
 /* =========================================================
-   Design tokens — "editorial dossier"
+   Design tokens — Zucarto
 
    Declared in @theme, so Tailwind generates real utilities from them:
-   bg-paper, border-rule, text-ink-muted, shadow-card, and so on. The
-   previous :root block declared tokens no component ever referenced —
-   242 hex literals were pasted around them instead — so a palette change
-   meant a find-and-replace across 30 files. Use the utility, not the hex.
+   bg-paper, border-rule, text-ink-muted, bg-shell, text-brand-ink and so on.
+   Use the utility, not the hex.
+
+   Three families, never mixed:
+   - SURFACE + INK: the neutral working canvas (cool grey, white cards).
+   - SHELL + BRAND: the dark sidebar and the one lime accent. Brand colour
+     marks the product and the primary action; it never encodes data.
+   - STATUS (ok / warn / bad / info): crop health, risk and states. These
+     carry meaning, so they never double as decoration.
 
    SURFACES are named by elevation, not by colour, so a retheme doesn't
    leave every class lying about what it does.
    ========================================================= */
 @theme {
   /* Surfaces — page plane → card plane */
-  --color-paper: #F5F2EB;
-  --color-paper-raised: #FFFEFA;
+  --color-paper: #F3F5F4;
+  --color-paper-raised: #F7F9F8;
   --color-card: #FFFFFF;
 
   /* Rules and tracks */
-  --color-rule: #E4DFD4;
-  --color-rule-soft: #EFEBE1;
-  --color-rule-strong: #E8E4DB;
+  --color-rule: #E1E6E3;
+  --color-rule-soft: #EEF1EF;
+  --color-rule-strong: #D5DCD8;
 
-  /* Ink. --color-ink-muted (#78716C) is the FLOOR for text below 13px —
-     it clears 4.5:1 on paper. stone-400 (#A8A29E) measures 2.3:1 and must
-     not carry text; it was doing so in ~140 places. */
-  --color-ink: #1C1917;
-  --color-ink-2: #57534E;
-  --color-ink-muted: #78716C;
+  /* Ink. --color-ink-muted is the floor for small text: 5.4:1 on white. */
+  --color-ink: #13201B;
+  --color-ink-2: #4A5A53;
+  --color-ink-muted: #5F6F68;
 
-  /* Brand / interactive */
-  --color-accent: #15803D;
-  --color-accent-gold: #B4842A;
+  /* Interactive text (links) and the older gold accent */
+  --color-accent: #1D6B45;
+  --color-accent-gold: #A3540C;
 
-  /* Depth. Three levels, ever. Warm-tinted (28,25,23) — a cool grey
-     shadow on cream reads as dirt. */
-  --shadow-card: 0 1px 2px rgba(28, 25, 23, 0.05), 0 1px 1px rgba(28, 25, 23, 0.03);
-  --shadow-raised: 0 2px 6px rgba(28, 25, 23, 0.06), 0 1px 2px rgba(28, 25, 23, 0.04);
-  --shadow-overlay: 0 8px 28px rgba(28, 25, 23, 0.12);
+  /* Shell (sidebar) and brand */
+  --color-shell: #0F1D18;
+  --color-shell-2: #172B24;
+  --color-shell-3: #1E3A2F;
+  --color-shell-line: #2C4A3E;
+  --color-shell-ink: #C9D6CF;
+  --color-shell-muted: #8FA39A;
+  --color-brand: #C6F06B;
+  --color-brand-hover: #B5E152;
+  --color-brand-ink: #0F1D18;
 
-  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  /* Status: background + text pairs that pass 4.5:1 */
+  --color-ok-bg: #E3F4EA;
+  --color-ok: #17603A;
+  --color-warn-bg: #FFF1DB;
+  --color-warn: #8A4B00;
+  --color-bad-bg: #FDE4DC;
+  --color-bad: #9A2E0E;
+  --color-info-bg: #E6ECF9;
+  --color-info: #234E9E;
+
+  /* Depth. Three levels, ever. */
+  --shadow-card: 0 1px 2px rgba(19, 32, 27, 0.05), 0 1px 1px rgba(19, 32, 27, 0.03);
+  --shadow-raised: 0 2px 6px rgba(19, 32, 27, 0.07), 0 1px 2px rgba(19, 32, 27, 0.04);
+  --shadow-overlay: 0 10px 32px rgba(19, 32, 27, 0.16);
+
+  /* Type: Inter for UI, Space Grotesk for headings and figures,
+     JetBrains Mono for data labels. */
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-space-grotesk), var(--font-inter), ui-sans-serif, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
 }
 
 /* Legacy aliases for the handful of plain-CSS rules further down this
@@ -77,12 +104,8 @@ html, body {
    rule: never along an axis that carries a value). */
 body {
   background-color: var(--color-paper);
-  background-image: radial-gradient(
-    120% 80% at 50% 0%,
-    #FAF8F1 0%,
-    var(--color-paper) 60%
-  );
-  background-attachment: fixed;
+  font-family: var(--font-sans);
+  font-feature-settings: "cv11", "ss01";
 }
 
 /* =========================================================
@@ -135,8 +158,8 @@ textarea:focus-visible {
    ========================================================= */
 ::-webkit-scrollbar { width: 6px; height: 6px; }
 ::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: #D6D0C4; border-radius: 3px; }
-::-webkit-scrollbar-thumb:hover { background: #B8B0A0; }
+::-webkit-scrollbar-thumb { background: #C9D2CD; border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: #A9B5AF; }
 
 /* =========================================================
    Tailwind animation extensions
@@ -469,4 +492,23 @@ textarea:focus-visible {
 .raster-overlay {
   image-rendering: crisp-edges;
   image-rendering: pixelated;
+}
+
+
+/* =========================================================
+   Zucarto type helpers
+   ========================================================= */
+@layer components {
+/* Small uppercase data label: section eyebrows, KPI labels, table heads. */
+.label-mono {
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-ink-muted);
+}
+
+/* Figures line up in columns. */
+.tabular { font-variant-numeric: tabular-nums; }
 }

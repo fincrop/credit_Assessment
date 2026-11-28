@@ -35,7 +35,7 @@ export function FarmerFarmsTable({
   return (
     <div className={`overflow-x-auto bg-white ${compact ? '' : 'border border-rule rounded-xl'}`}>
       <table className={`w-full text-sm text-left ${compact ? 'table-auto' : ''}`}>
-        <thead className="bg-paper-raised text-stone-500 text-xs uppercase tracking-wider sticky top-0 z-10">
+        <thead className="bg-paper-raised text-ink-muted text-xs uppercase tracking-wider sticky top-0 z-10">
           <tr>
             <th className={`${cell} font-semibold${compact ? ' min-w-[9rem]' : ''}`}>Name</th>
             {!compact && <th className={`${cell} font-semibold`}>State</th>}
@@ -63,27 +63,27 @@ export function FarmerFarmsTable({
               <tr
                 key={f._id}
                 className={`hover:bg-paper/70 ${onSelect ? 'cursor-pointer' : ''} ${
-                  selectedId === f._id ? 'bg-emerald-50/70' : ''
+                  selectedId === f._id ? 'bg-ok-bg/70' : ''
                 }`}
                 onClick={() => onSelect?.(f)}
               >
                 <td className={cell}>
-                  <p className="font-medium text-stone-900">{f.farmer_name || 'Unnamed farmer'}</p>
+                  <p className="font-medium text-ink">{f.farmer_name || 'Unnamed farmer'}</p>
                   <p className="text-[11px] text-ink-muted mt-0.5">
                     {sourceLabel(f)}
                     {compact && crops.length ? ` · ${crops.join(', ')}` : ''}
                     {!compact && f.agristack_farmer_id ? ` · ${f.agristack_farmer_id}` : ''}
                   </p>
                 </td>
-                {!compact && <td className={`${cell} text-stone-600`}>{loc.state || '—'}</td>}
-                {!compact && <td className={`${cell} text-stone-600`}>{loc.district || '—'}</td>}
-                <td className={`${cell} text-stone-600${tight}`}>{loc.village || '—'}</td>
-                <td className={`${cell} font-mono text-stone-700${tight}`}>{f.farms?.length ?? 0}</td>
-                <td className={`${cell} font-mono text-stone-700${tight}`}>
+                {!compact && <td className={`${cell} text-ink-2`}>{loc.state || '—'}</td>}
+                {!compact && <td className={`${cell} text-ink-2`}>{loc.district || '—'}</td>}
+                <td className={`${cell} text-ink-2${tight}`}>{loc.village || '—'}</td>
+                <td className={`${cell} font-mono text-ink${tight}`}>{f.farms?.length ?? 0}</td>
+                <td className={`${cell} font-mono text-ink${tight}`}>
                   {area != null ? `${area.toFixed(2)} ha` : '—'}
                 </td>
                 {!compact && (
-                  <td className={`${cell} text-stone-600 max-w-[160px] truncate`}>
+                  <td className={`${cell} text-ink-2 max-w-[160px] truncate`}>
                     {crops.join(', ') || '—'}
                   </td>
                 )}
@@ -92,7 +92,7 @@ export function FarmerFarmsTable({
                     <td className={`${cell}${tight}`}>
                       {assessed ? (
                         <div className="inline-flex flex-nowrap items-center gap-1.5">
-                          <span className="text-[11px] font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded">
+                          <span className="text-[11px] font-semibold text-accent bg-ok-bg border border-ok/20 px-2 py-0.5 rounded">
                             Assessed
                           </span>
                           {(kbs != null || f.risk_category) && (
@@ -113,7 +113,7 @@ export function FarmerFarmsTable({
                         {assessed && (
                           <Link
                             href={farmerResultsHref(pid)}
-                            className="text-[11px] font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-md hover:bg-emerald-100"
+                            className="text-[11px] font-semibold text-accent bg-ok-bg border border-ok/20 px-2.5 py-1 rounded-md hover:bg-ok-bg"
                           >
                             Details
                           </Link>
@@ -132,7 +132,7 @@ export function FarmerFarmsTable({
                     <td className={cell}>
                       {assessed ? (
                         <div className="flex flex-row flex-wrap items-center gap-1.5">
-                          <span className="text-[11px] font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded whitespace-nowrap">
+                          <span className="text-[11px] font-semibold text-accent bg-ok-bg border border-ok/20 px-2 py-0.5 rounded whitespace-nowrap">
                             Assessed
                           </span>
                           {(kbs != null || f.risk_category) && (
@@ -148,7 +148,7 @@ export function FarmerFarmsTable({
                         <span className="text-[11px] text-ink-muted whitespace-nowrap">Not assessed</span>
                       )}
                     </td>
-                    <td className={`${cell} text-stone-500 text-xs whitespace-nowrap`}>
+                    <td className={`${cell} text-ink-muted text-xs whitespace-nowrap`}>
                       {formatShortDate(f.latest_assessment_date || f.updated_at || f.created_at)}
                     </td>
                     <td className={`${cell} text-right`} onClick={(e) => e.stopPropagation()}>
@@ -156,7 +156,7 @@ export function FarmerFarmsTable({
                         {assessed && (
                           <Link
                             href={farmerResultsHref(pid)}
-                            className="text-[11px] font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-md hover:bg-emerald-100"
+                            className="text-[11px] font-semibold text-accent bg-ok-bg border border-ok/20 px-2.5 py-1 rounded-md hover:bg-ok-bg"
                           >
                             Details
                           </Link>
@@ -171,7 +171,7 @@ export function FarmerFarmsTable({
                           <>
                             <Link
                               href={`/farmer?edit=${encodeURIComponent(f._id)}`}
-                              className="text-xs font-semibold text-stone-500 hover:text-stone-800"
+                              className="text-xs font-semibold text-ink-muted hover:text-ink"
                             >
                               Edit
                             </Link>
@@ -214,7 +214,7 @@ export function FarmerDetailPanel({
   if (!selected) {
     return (
       <aside className={`bg-white border border-rule rounded-xl p-4 h-fit ${sticky ? 'sticky top-20' : ''}`}>
-        <h2 className="text-sm font-semibold text-stone-700 mb-3">Farm details</h2>
+        <h2 className="text-sm font-semibold text-ink mb-3">Farm details</h2>
         <p className="text-xs text-ink-muted">Select a farmer to see plot-level information.</p>
       </aside>
     );
@@ -230,37 +230,37 @@ export function FarmerDetailPanel({
 
   return (
     <aside className={`bg-white border border-rule rounded-xl p-4 h-fit ${sticky ? 'sticky top-20' : ''}`}>
-      <h2 className="text-sm font-semibold text-stone-700 mb-3">Farm details</h2>
+      <h2 className="text-sm font-semibold text-ink mb-3">Farm details</h2>
       <div className="space-y-3 text-sm">
         <div>
           <p className="text-[10px] text-ink-muted uppercase tracking-wider">Name</p>
-          <p className="text-stone-900 font-medium">{selected.farmer_name || 'Unnamed farmer'}</p>
+          <p className="text-ink font-medium">{selected.farmer_name || 'Unnamed farmer'}</p>
         </div>
         {selected.agristack_farmer_id && (
           <div>
             <p className="text-[10px] text-ink-muted uppercase tracking-wider">AgriStack ID</p>
-            <p className="font-mono text-emerald-700 text-xs">{selected.agristack_farmer_id}</p>
+            <p className="font-mono text-accent text-xs">{selected.agristack_farmer_id}</p>
           </div>
         )}
         <div>
           <p className="text-[10px] text-ink-muted uppercase tracking-wider">Location</p>
-          <p className="text-stone-600 text-xs leading-relaxed">
+          <p className="text-ink-2 text-xs leading-relaxed">
             {[loc.village, loc.district, loc.state].filter(Boolean).join(', ') || '—'}
           </p>
         </div>
         <div className="grid grid-cols-2 gap-2">
           <div>
             <p className="text-[10px] text-ink-muted uppercase tracking-wider">Farms</p>
-            <p className="font-mono text-stone-800">{selected.farms?.length ?? 0}</p>
+            <p className="font-mono text-ink">{selected.farms?.length ?? 0}</p>
           </div>
           <div>
             <p className="text-[10px] text-ink-muted uppercase tracking-wider">Area</p>
-            <p className="font-mono text-stone-800">{area != null ? `${area.toFixed(2)} ha` : '—'}</p>
+            <p className="font-mono text-ink">{area != null ? `${area.toFixed(2)} ha` : '—'}</p>
           </div>
         </div>
         <div>
           <p className="text-[10px] text-ink-muted uppercase tracking-wider">Crops</p>
-          <p className="text-stone-600 text-xs">{crops.join(', ') || '—'}</p>
+          <p className="text-ink-2 text-xs">{crops.join(', ') || '—'}</p>
         </div>
         {assessed && (
           <div>
@@ -271,7 +271,7 @@ export function FarmerDetailPanel({
                 {selected.risk_category ? ` · ${selected.risk_category}` : ''}
               </p>
             ) : (
-              <p className="text-xs text-emerald-700 mt-0.5">Assessed</p>
+              <p className="text-xs text-accent mt-0.5">Assessed</p>
             )}
             {selected.latest_assessment_date && (
               <p className="text-[11px] text-ink-muted mt-0.5">
@@ -295,8 +295,8 @@ export function FarmerDetailPanel({
           {openPlots && (
             <ul className="space-y-1.5">
               {(selected.farms || []).map((farm, i) => (
-                <li key={farm.farm_id || i} className="text-xs text-stone-600 leading-snug">
-                  <span className="font-mono text-stone-800">
+                <li key={farm.farm_id || i} className="text-xs text-ink-2 leading-snug">
+                  <span className="font-mono text-ink">
                     {farm.farm_name || farm.farm_id || `Farm ${i + 1}`}
                   </span>
                   <span className="text-ink-muted">
@@ -317,14 +317,14 @@ export function FarmerDetailPanel({
           {assessed && (
             <Link
               href={farmerResultsHref(pid)}
-              className="text-center text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white py-2 rounded-lg"
+              className="text-center text-xs font-semibold bg-accent hover:bg-shell-3 text-white py-2 rounded-lg"
             >
               View analysis
             </Link>
           )}
           <Link
             href={farmerAssessHref(pid)}
-            className="text-center text-xs font-semibold border border-rule bg-white hover:bg-paper text-stone-700 py-2 rounded-lg"
+            className="text-center text-xs font-semibold border border-rule bg-white hover:bg-paper text-ink py-2 rounded-lg"
           >
             {assessed ? 'Assess again' : 'Run assessment'}
           </Link>
@@ -332,7 +332,7 @@ export function FarmerDetailPanel({
             <>
               <Link
                 href={`/farmer?edit=${encodeURIComponent(selected._id)}`}
-                className="text-center text-xs font-semibold bg-paper hover:bg-stone-100 text-stone-600 py-2 rounded-lg"
+                className="text-center text-xs font-semibold bg-paper hover:bg-paper-raised text-ink-2 py-2 rounded-lg"
               >
                 Edit in wizard
               </Link>

@@ -1,0 +1,24 @@
+# Hand-written WP1.10 draft pack. Every block cites sources/registry.csv IDs ("+" = several).
+# status: draft = sourced, NOT yet reviewed by an agronomist. Do not raise to reviewed without sign-off.
+schema_version: 1
+crop: Cotton
+level: zone
+scope_id: GJ-north-saurashtra
+common:
+  harvest:
+    source: LEGACY-ENGINE+AGRIBEGRI-FARMER-MODEL
+    status: draft
+    kind: multi_pick
+    first_pick_das: 140
+    last_pick_das: 240
+    earliest_month_day: [10, 1]
+    latest_month_day: [12, 31]
+    note: Cotton is picked several times, October to December.
+seasons:
+  kharif:
+    calendar:
+      source: AGRIBEGRI-FARMER-MODEL
+      status: draft
+      note: "AgriBegri's farmer calendar (sowing Jun-Jul). No Saurashtra sowing-date trial found on KrishiKosh yet; pick DAS reused from the Marathwada rule"
+      sow_months: [6, 7]
+      onset_anchor: true

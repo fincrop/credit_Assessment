@@ -1,5 +1,5 @@
 /**
- * Build public/india_lgd.json + app/data/india_lgd.json from LGD CSVs.
+ * Build app/data/india_lgd.json from LGD CSVs.
  * Run: node scripts/build-india-lgd-json.mjs
  */
 import fs from 'fs';
@@ -113,9 +113,7 @@ const out = {
 };
 
 const json = JSON.stringify(out);
-fs.mkdirSync(path.join(ROOT, 'public'), { recursive: true });
 fs.mkdirSync(path.join(ROOT, 'app', 'data'), { recursive: true });
-fs.writeFileSync(path.join(ROOT, 'public', 'india_lgd.json'), json);
 fs.writeFileSync(path.join(ROOT, 'app', 'data', 'india_lgd.json'), json);
 
 console.log('states', states.length);
@@ -133,4 +131,4 @@ console.log(
   Object.keys(talukas).length,
   'districts'
 );
-console.log('wrote public/india_lgd.json and app/data/india_lgd.json');
+console.log('wrote app/data/india_lgd.json');

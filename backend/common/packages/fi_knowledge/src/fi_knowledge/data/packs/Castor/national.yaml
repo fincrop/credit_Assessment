@@ -1,0 +1,57 @@
+# Hand-written WP1.10 draft pack. Every block cites sources/registry.csv IDs ("+" = several).
+# status: draft = sourced, NOT yet reviewed by an agronomist. Do not raise to reviewed without sign-off.
+# No Gujarat kharif castor sowing trial found yet; national draft from Deccan trials.
+schema_version: 1
+crop: Castor
+level: national
+scope_id: national
+common:
+  calendar:
+    source: GEN-CROP-DURATION
+    status: template
+    note: "Typical castor duration (hybrids and varieties); to trace to a package-of-practices before review"
+    season_days: [140, 165, 210]
+  harvest:
+    source: GEN-CROP-DURATION
+    status: template
+    note: Castor spikes are picked in order (primary, secondary, tertiary) over two to three months.
+    kind: multi_pick
+    first_pick_das: 100
+    last_pick_das: 180
+  risk_rules:
+    - id: CST-GREY-ROT
+      source: GEN-PEST-WEATHER
+      status: template
+      note: "Continuous rain and very humid weather on developing spikes favour grey rot"
+      kind: disease_risk_window
+      agent: grey rot (botryotinia) of spikes
+      stages: [reproductive, fill]
+      day: {rh_min: 90, tmean_min: 20, tmean_max: 30}
+      min_run_days: 3
+      high_run_days: 5
+      expires_days: 5
+  stages:
+    source: TEMPLATE-DEFAULT-STAGES
+    status: template
+    bands:
+      - [0.0, 0.12, emergence]
+      - [0.12, 0.4, vegetative]
+      - [0.4, 0.7, reproductive]
+      - [0.7, 0.88, fill]
+      - [0.88, 1.01, maturity]
+seasons:
+  kharif:
+    calendar:
+      source: KK-MPKV-2002-CASTOR-DOS+KK-UASD-2014-CASTOR-DOS
+      status: draft
+      note: "Kharif sowing: 6 Jul best of Jul-Sep (MPKV Rahuri); 1 Aug best (UAS Dharwad). Search widened to 15 Sep for August sowings"
+      sow_months: [7, 8]
+      onset_anchor: true
+      monitor_start: [5, 1]
+      sowing_search:
+        search_from: [6, 1]
+        search_to: [9, 15]
+        irrigated_from: [5, 1]
+        onset_floor: [5, 25]
+        onset_lead_days: 7
+        peak_search_from: [6, 1]

@@ -9,16 +9,19 @@
  * the colour of a given index. Both were real defects; both are cheap to
  * re-break. Exits non-zero on any failure so CI can gate on it.
  */
-import { terminalStateOf, terminalStateOfFarm, terminalStateOfReport, landCoverLabel } from '../app/lib/terminalState';
+import { terminalStateOf, terminalStateOfFarm, terminalStateOfReport, landCoverLabel } from '../app/(credit-assessment)/_lib/terminalState';
 import { bandForIndex, scoreColor, bandForRiskCategory, toKbsScore } from '../app/lib/kbsScore';
-import { linePath, segments, linearScale, ticks, areaPath } from '../app/lib/chart';
-import { areaMismatchOf, areaMismatchSkipReason, formatHa } from '../app/lib/areaMismatch';
+import { linePath, segments, linearScale, ticks, areaPath } from '../app/(credit-assessment)/_lib/chart';
+import { areaMismatchOf, areaMismatchSkipReason, formatHa } from '../app/(credit-assessment)/_lib/areaMismatch';
 import {
   isMonitoringAreaTooSmall,
   MONITORING_MIN_HA,
-} from '../app/lib/plotSkipMessage';
-import { inferCyclesFromNdvi, resolveCropCycles } from '../app/lib/ndviCycles';
+} from '../app/(credit-assessment)/_lib/plotSkipMessage';
+import { inferCyclesFromNdvi, resolveCropCycles } from '../app/(credit-assessment)/_lib/ndviCycles';
 import { apiErrorMessage, nonJsonApiMessage } from '../app/lib/httpJson';
+import { activeHref, canAccessPath, homeFor, navFor, normalizeRole } from '../app/lib/access';
+import { recentSeasons, seasonFor, parseSeason } from '../app/lib/season';
+import { aggregateRegions } from '../app/lib/regionCompare';
 
 let failures = 0;
 const t = (name: string, got: unknown, want: unknown) => {
@@ -281,6 +284,83 @@ t(
   ),
   'AgriStack token failed'
 );
+
+// --- access (role gate + sidebar) ---
+
+t('legacy "user" role keeps the full console', normalizeRole('user'), 'super_admin');
+t('missing role keeps the full console', normalizeRole(undefined), 'super_admin');
+t('NBFC alias maps to bank', normalizeRole('NBFC'), 'bank');
+t('Agri-Business alias maps to agribusiness', normalizeRole('Agri-Business'), 'agribusiness');
+t('bank opens credit portfolio', canAccessPath('bank', '/credit'), true);
+t('bank opens farm monitoring (all client farms)', canAccessPath('bank', '/farm-monitoring/abc'), true);
+t('bank opens cluster analysis', canAccessPath('bank', '/clusters'), true);
+t('bank cannot open ESG', canAccessPath('bank', '/esg'), false);
+t('bank cannot open the AgriStack sandbox', canAccessPath('bank', '/agristack'), false);
+t('bank can connect AgriStack', canAccessPath('bank', '/agristack/connect'), true);
+t('agribusiness cannot open credit', canAccessPath('agribusiness', '/dashboard'), false);
+t('agribusiness cannot call credit APIs', canAccessPath('agribusiness', '/api/assess'), false);
+t('agribusiness can connect AgriStack', canAccessPath('agribusiness', '/agristack/connect'), true);
+t('agribusiness may write farm-info (AgriStack register)', canAccessPath('agribusiness', '/api/farm-info'), true);
+t('agribusiness opens cluster analysis', canAccessPath('agribusiness', '/classification'), true);
+t('esg cannot open farm monitoring', canAccessPath('esg', '/farm-monitoring'), false);
+t('cluster user has no overview', canAccessPath('cluster', '/'), false);
+t('cluster user lands on clusters', homeFor('cluster'), '/clusters');
+t('farmer lands on own farms', homeFor('farmer'), '/farm-monitoring');
+t('farmer cannot call cluster APIs', canAccessPath('farmer', '/api/clusters/x'), false);
+t('/farmer prefix does not swallow /farm-monitoring', canAccessPath('agribusiness', '/farm-monitoring'), true);
+t('signed-in users may read locations', canAccessPath('esg', '/api/location/states'), true);
+t('every nav link is allowed for its own role',
+  (['super_admin', 'bank', 'agribusiness', 'esg', 'cluster', 'farmer'] as const).every((r) =>
+    navFor(r).every((s) => s.items.every((i) => [i.href, ...(i.children ?? []).map((c) => c.href)]
+      .every((h) => canAccessPath(r, h.split('?')[0]))))),
+  true);
+t('active nav prefers the longest match', activeHref(navFor('super_admin'), '/farmer/farms'), '/farmer/farms');
+t('farm nav opens the register form', navFor('agribusiness').flatMap((x) => x.items).find((i) => i.href === '/farm-monitoring')?.children?.some((c) => c.href === '/farm-monitoring?register=1'), true);
+t('overview active only on /', activeHref(navFor('bank'), '/'), '/');
+
+// --- seasons ---
+
+t('late November is rabi', seasonFor(new Date(2026, 10, 28)).label, 'Rabi 2026–27');
+t('February is the previous rabi', seasonFor(new Date(2027, 1, 10)).id, 'rabi-2026');
+t('July is kharif', seasonFor(new Date(2026, 6, 1)).id, 'kharif-2026');
+t('April is zaid', seasonFor(new Date(2026, 3, 1)).id, 'zaid-2026');
+t('recent seasons walk backwards',
+  recentSeasons(new Date(2026, 10, 28), 4).map((s) => s.id),
+  ['rabi-2026', 'kharif-2026', 'zaid-2026', 'rabi-2025']);
+t('season ids round-trip', parseSeason('kharif-2027')?.label, 'Kharif 2027');
+t('bad season id is rejected', parseSeason('monsoon-2027'), null);
+
+// --- regional compare ---
+
+const rp = [
+  { status: 'active', area_ha: 1, declared_crop: 'Cotton', lgd: { state: 'Maharashtra', district: 'Beed', taluka: 'Ashti', village: 'Bhojgaon' },
+    summary: { monitored: true, health: 'healthy', risk_windows_open: 2, stage: 'flowering', das: 90, last_clear_observation: '2026-11-01' } },
+  { status: 'active', area_ha: 0.2, declared_crop: 'cotton', lgd: { state: 'MAHARASHTRA', district: 'Beed', village: 'Dhaswadi' },
+    summary: { monitored: true, health: null, village_context: true, risk_windows_open: 0, stage: 'squaring', das: 60 } },
+  { status: 'active', area_ha: 0.8, declared_crop: 'Chilli', lgd: { state: 'Andhra Pradesh', district: 'Bapatla', village: 'Upputur' },
+    summary: { monitored: true, health: 'severe', risk_windows_open: 0, stage: 'fill', das: 167 } },
+  { status: 'retired', area_ha: 5, declared_crop: 'Cotton', lgd: { state: 'Maharashtra', district: 'Beed' }, summary: null },
+];
+const rf = [
+  { index_score: 80, has_assessment: true, location: { state: { name: 'Maharashtra' }, district: { name: 'Beed' } },
+    farms: [{ primary_crop: 'Cotton', area_ha: 3, index_score: 80 }] },
+  { index_score: 30, has_assessment: true, location: { state: { name: 'Maharashtra' }, district: { name: 'Beed' } },
+    farms: [{ primary_crop: 'Soybean', area_ha: 1, index_score: 30 }] },
+];
+const rc = aggregateRegions({ parcels: rp, farmers: rf, today: '2026-11-28' });
+t('regions: states at the top level', rc.regions.map((r) => r.name), ['Maharashtra', 'Andhra Pradesh']);
+t('regions: state names merge across case', rc.regions[0].farm?.farms, 2);
+t('regions: retired farms are left out', rc.total.farm?.farms, 3);
+t('regions: village-context farms get no health score', rc.regions[0].farm?.scored, 1);
+t('regions: stale imagery counted after 15 days', rc.regions[0].farm?.stale, 1);
+t('regions: stages ordered by days after sowing', rc.stage_order, ['squaring', 'flowering', 'fill']);
+t('regions: credit KBS is area-weighted', rc.regions[0].credit?.avg_index, 67.5);
+const rd = aggregateRegions({ parcels: rp, farmers: rf, state: 'Maharashtra', district: 'Beed', today: '2026-11-28' });
+t('regions: a district scope lists villages', rd.level === 'village' && rd.regions.map((r) => r.name).sort(), ['Bhojgaon', 'Dhaswadi', 'Unknown']);
+t('regions: village carries its taluka', rd.regions.find((r) => r.name === 'Bhojgaon')?.parent, 'Ashti');
+const rcrop = aggregateRegions({ parcels: rp, farmers: rf, crop: 'cotton', today: '2026-11-28' });
+t('regions: crop filter keeps like with like', [rcrop.total.farm?.farms, rcrop.total.credit?.farmers, rcrop.total.credit?.avg_index], [2, 1, 80]);
+t('regions: no credit block without credit access', aggregateRegions({ parcels: rp, farmers: null, today: '2026-11-28' }).total.credit, null);
 
 console.log(failures === 0 ? '\nall checks pass' : `\n${failures} FAILED`);
 process.exit(failures === 0 ? 0 : 1);

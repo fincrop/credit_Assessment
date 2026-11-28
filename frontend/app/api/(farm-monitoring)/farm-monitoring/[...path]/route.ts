@@ -1,0 +1,70 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { forwardToGateway, requireConsoleUser } from '../../../../lib/pipelineProxy';
+
+/**
+ * Farm Monitoring proxy: /api/farm-monitoring/<path> -> gateway.
+ *
+ *   parcels                                 GET list, POST register
+ *   parcels/<id>                            GET
+ *   parcels/<id>/confirm-boundary           POST
+ *   parcels/<id>/verify                     POST (slow: land-cover pull)
+ *   parcels/<id>/state | timeseries         GET parcel state (WP7)
+ *   parcels/<id>/alerts                     GET risk windows (WP8)
+ *   parcels/<id>/dashboard                  GET the farm page in one call (no pixels)
+ *   villages/baseline?state=&district=&village=  GET village baseline (WP6)
+ *   parcels/<id>/rasters                    GET archived GeoTIFFs per timestamp
+ *   parcels/<id>/rasters/<raster_id>/file   GET the GeoTIFF
+ *   parcels/<id>/rasters/<raster_id>/preview.png  GET the GeoTIFF coloured, clipped to the farm
+ *   storage                                 GET which backends are in use
+ *   crops                                   GET crops the Knowledge Library knows (with local names)
+ *   runs                                    POST start a parcel state update; GET ?parcel_id= latest run
+ *   runs/<run_id>                           GET run progress
+ *
+ * Anything else is refused, so the proxy cannot be used to reach other routes.
+ */
+const ID = '[A-Za-z0-9_-]{3,80}';
+const RULES: Array<{ re: RegExp; methods: string[]; upstream: (m: RegExpMatchArray) => string }> = [
+  { re: /^parcels$/, methods: ['GET', 'POST'], upstream: () => '/v1/parcels' },
+  { re: new RegExp(`^parcels/(${ID})$`), methods: ['GET'], upstream: (m) => `/v1/parcels/${m[1]}` },
+  {
+    re: new RegExp(`^parcels/(${ID})/(confirm-boundary|verify)$`),
+    methods: ['POST'],
+    upstream: (m) => `/v1/parcels/${m[1]}/${m[2]}`,
+  },
+  {
+    re: new RegExp(`^parcels/(${ID})/(rasters|state|timeseries|alerts|dashboard)$`),
+    methods: ['GET'],
+    upstream: (m) => `/v1/parcels/${m[1]}/${m[2]}`,
+  },
+  {
+    re: new RegExp(`^parcels/(${ID})/rasters/(${ID})/(file|preview\\.png|values\\.json)$`),
+    methods: ['GET'],
+    upstream: (m) => `/v1/parcels/${m[1]}/rasters/${m[2]}/${m[3]}`,
+  },
+  { re: /^storage$/, methods: ['GET'], upstream: () => '/v1/farm-monitoring/storage' },
+  { re: /^crops$/, methods: ['GET'], upstream: () => '/v1/farm-monitoring/crops' },
+  { re: /^runs$/, methods: ['GET', 'POST'], upstream: () => '/v1/farm-monitoring/runs' },
+  { re: new RegExp(`^runs/(${ID})$`), methods: ['GET'], upstream: (m) => `/v1/farm-monitoring/runs/${m[1]}` },
+  { re: /^villages\/baseline$/, methods: ['GET'], upstream: () => '/v1/villages/baseline' },
+];
+
+async function handle(req: NextRequest, context: { params: Promise<{ path: string[] }> }) {
+  const auth = await requireConsoleUser(req);
+  if ('response' in auth) return auth.response;
+  const { path: segments } = await context.params;
+  const path = (segments || []).join('/');
+  for (const rule of RULES) {
+    const m = path.match(rule.re);
+    if (!m) continue;
+    if (!rule.methods.includes(req.method)) {
+      return NextResponse.json({ error: `${req.method} not allowed on ${path}` }, { status: 405 });
+    }
+    // Land-cover verification pulls three years of imagery: allow it time.
+    const timeout = path.endsWith('/verify') || req.nextUrl.searchParams.get('verify') === 'true' ? 600000 : 120000;
+    return forwardToGateway(req, rule.upstream(m), timeout);
+  }
+  return NextResponse.json({ error: 'Unknown Farm Monitoring route' }, { status: 404 });
+}
+
+export const GET = handle;
+export const POST = handle;
