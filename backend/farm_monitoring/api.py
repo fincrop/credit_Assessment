@@ -3,6 +3,7 @@
     POST /v1/parcels                         register (idempotent on external_ref)
     GET  /v1/parcels                         the tenant's parcels (operator console)
     GET  /v1/parcels/{parcel_id}
+    PATCH /v1/parcels/{parcel_id}            set or clear the farmer's name
     POST /v1/parcels/{parcel_id}/confirm-boundary
     POST /v1/parcels/{parcel_id}/verify      land-cover gate over the polygon (slow: satellite pull)
     GET  /v1/parcels/{parcel_id}/state       latest parcel state (WP7)
@@ -41,7 +42,24 @@ from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, 
 from pydantic import BaseModel, Field
 
 logger = logging.getLogger(__name__)
-router = APIRouter(prefix="/v1/parcels", tags=["parcels"])
+
+
+# ------------------------------------------------------------------ who is asking (organisations)
+# The scope headers, their ContextVar and the async dependency are shared with the other
+# components (common/request_scope.py); the parcel-specific check stays here.
+from request_scope import Scope, _SCOPE, read_scope as _read_scope  # noqa: E402,F401
+
+
+def _visible(parcel) -> bool:
+    s = _SCOPE.get()
+    if s.org and parcel.org_id != s.org:
+        return False
+    if s.user and parcel.registered_by != s.user:
+        return False
+    return True
+
+
+router = APIRouter(prefix="/v1/parcels", tags=["parcels"], dependencies=[Depends(_read_scope)])
 
 
 class Pin(BaseModel):
@@ -51,6 +69,7 @@ class Pin(BaseModel):
 
 class ParcelIn(BaseModel):
     external_ref: Optional[str] = Field(default=None, max_length=200)
+    farmer_name: Optional[str] = Field(default=None, max_length=200)
     geometry: Optional[Dict[str, Any]] = None
     pin: Optional[Pin] = None
     area_ha: Optional[float] = Field(default=None, gt=0)
@@ -69,16 +88,19 @@ class ParcelIn(BaseModel):
     source: str = Field(default="farmer", pattern="^(farmer|dealer|agristack|cadastral)$")
 
 
+class FarmerIn(BaseModel):
+    farmer_name: Optional[str] = Field(default=None, max_length=200)   # blank / null clears it
+
+
 class ConfirmIn(BaseModel):
     geometry: Optional[Dict[str, Any]] = None        # omit to accept the suggested outline
     confirmed_by: str = Field(default="farmer", pattern="^(farmer|dealer|agristack|cadastral|agent)$")
 
 
-@lru_cache(maxsize=1)
 def _default_storage():
-    from fi_platform.storage import storage_from_env
+    from request_scope import shared_storage
 
-    return storage_from_env()
+    return shared_storage()
 
 
 def get_storage():
@@ -103,8 +125,14 @@ def _tenant(x_tenant: Optional[str]) -> str:
 
 def _owned(store, parcel_id: str, tenant: str):
     parcel = store.parcels.get(parcel_id)
-    if parcel is None or parcel.tenant != tenant:
+    if parcel is None or parcel.tenant != tenant or not _visible(parcel):
         raise HTTPException(status_code=404, detail="parcel not found")
+    if not parcel.farm_code:
+        # Parcels registered before readable names existed get theirs on first read.
+        from farm_monitoring.registry.farm_code import backfill_farm_codes
+
+        backfill_farm_codes(store, tenant)
+        parcel = store.parcels.get(parcel_id) or parcel
     return parcel
 
 
@@ -129,10 +157,12 @@ def create_parcel(body: ParcelIn, response: Response,
     lgd = {k: getattr(body, k) for k in ("state", "district", "taluka", "village", "state_code",
                                          "district_code", "taluka_code", "village_code")}
     req = RegistrationRequest(tenant=_tenant(x_tenant), external_ref=body.external_ref,
+                              farmer_name=body.farmer_name,
                               geometry=body.geometry, pin=body.pin.model_dump() if body.pin else None,
                               area_ha=body.area_ha, declared_crop=body.declared_crop,
                               declared_sowing=body.declared_sowing, declared_harvest=body.declared_harvest,
-                              sowing_type=body.sowing_type, lgd=lgd, source=body.source)
+                              sowing_type=body.sowing_type, lgd=lgd, source=body.source,
+                              org_id=_SCOPE.get().actor_org, registered_by=_SCOPE.get().actor)
     try:
         res = register_parcel(req, store, land_cover=land_cover if verify else None,
                               suggest_boundary=suggester if body.geometry is None else None)
@@ -149,6 +179,16 @@ def create_parcel(body: ParcelIn, response: Response,
 def read_parcel(parcel_id: str, x_tenant: Optional[str] = Header(default=None),
                 store=Depends(get_storage)) -> Dict[str, Any]:
     return _out(_owned(store, parcel_id, _tenant(x_tenant)))
+
+
+@router.patch("/{parcel_id}")
+def update_parcel(parcel_id: str, body: FarmerIn, x_tenant: Optional[str] = Header(default=None),
+                  store=Depends(get_storage)) -> Dict[str, Any]:
+    """Edit the farm's details a client may change after registration (today: the farmer's name)."""
+    from farm_monitoring.registry.service import set_farmer_name
+
+    _owned(store, parcel_id, _tenant(x_tenant))
+    return _out(set_farmer_name(parcel_id, store, body.farmer_name))
 
 
 @router.post("/{parcel_id}/confirm-boundary")
@@ -210,6 +250,8 @@ def _parcel_summary(store, parcel, today: date) -> Dict[str, Any]:
     next_pick = next((p for p in (latest.picks or []) if isinstance(p, dict) and p.get("status") in ("due", "upcoming")), None)
     out.update({
         "as_of": latest.as_of.isoformat(),
+        "season": latest.season,          # the crop season the pipeline monitored (console season filter)
+        "season_year": latest.year,
         "stage": latest.stage,
         "das": latest.das,
         "crop_observed": latest.crop_observed,
@@ -224,6 +266,22 @@ def _parcel_summary(store, parcel, today: date) -> Dict[str, Any]:
     return out
 
 
+class AssignOrgIn(BaseModel):
+    registered_by: str = Field(min_length=3, max_length=200)
+    org_id: Optional[str] = Field(default=None, max_length=200)
+
+
+@router.post("/assign-org")
+def assign_org(body: AssignOrgIn, x_tenant: Optional[str] = Header(default=None),
+               store=Depends(get_storage)) -> Dict[str, Any]:
+    """Move every parcel a login registered into an organisation (Super Admin only: the console
+    calls this when a user joins or leaves an organisation)."""
+    if _SCOPE.get().restricted:
+        raise HTTPException(status_code=403, detail="only an unrestricted caller may move parcels")
+    moved = store.parcels.assign_org(_tenant(x_tenant), body.registered_by, body.org_id)
+    return {"moved": moved, "org_id": body.org_id, "registered_by": body.registered_by}
+
+
 @router.get("")
 def list_parcels(status: Optional[str] = Query(None, pattern="^(active|pending_boundary|rejected|retired)$"),
                  village: Optional[str] = None, limit: int = Query(200, ge=1, le=1000),
@@ -232,7 +290,15 @@ def list_parcels(status: Optional[str] = Query(None, pattern="^(active|pending_b
                  store=Depends(get_storage)) -> Dict[str, Any]:
     """The tenant's parcels, newest first (operator console). With `summary=true`, each parcel
     also carries `summary` (latest stage, health, risk-window counts) for the farm list."""
-    parcels = store.parcels.for_tenant(_tenant(x_tenant), status=status, village=village, limit=limit)
+    scope = _SCOPE.get()
+    parcels = store.parcels.for_tenant(_tenant(x_tenant), status=status, village=village, limit=limit,
+                                       org_id=scope.org, registered_by=scope.user)
+    if any(not p.farm_code for p in parcels):
+        from farm_monitoring.registry.farm_code import backfill_farm_codes
+
+        backfill_farm_codes(store, _tenant(x_tenant))
+        parcels = store.parcels.for_tenant(_tenant(x_tenant), status=status, village=village, limit=limit,
+                                           org_id=scope.org, registered_by=scope.user)
     rows = []
     today = date.today()
     for p in parcels:
@@ -313,7 +379,7 @@ def parcel_dashboard(parcel_id: str, x_tenant: Optional[str] = Header(default=No
     history, frames, legends, baseline = [], [], {}, None
     weather: Dict[str, Any] = {}
     if latest is not None:
-        history = [s.model_dump(mode="json", exclude={"looks", "weather", "versions", "knowledge"})
+        history = [s.model_dump(mode="json", exclude={"looks", "weather", "versions", "knowledge", "gap_fills"})
                    for s in store.states.history(parcel_id, latest.season, latest.year)]
         for r in store.rasters.for_parcel(parcel_id):
             if r.observed_on is None or r.season != latest.season or r.year != latest.year:
@@ -322,7 +388,9 @@ def parcel_dashboard(parcel_id: str, x_tenant: Optional[str] = Header(default=No
                 legends[r.product] = palettes.legend(r.product)
             frames.append({"raster_id": r.raster_id, "product": r.product, "observed_on": r.observed_on.isoformat(),
                            "bounds": r.bounds or r.meta.get("preview_bounds"), "stats": r.meta.get("stats") or {},
-                           "stage": r.stage, "sensor": r.sensor, "clear_fraction": r.clear_fraction})
+                           "stage": r.stage, "sensor": r.sensor, "clear_fraction": r.clear_fraction,
+                           # A cloud-filled image: its quality label and confidence for this farm.
+                           "imputed": bool(r.meta.get("imputed")), "quality": r.meta.get("quality")})
         weather = dict(latest.weather or {})
         if weather.get("days"):
             weather["events"] = weather_events(weather["days"], latest.season)
@@ -464,7 +532,7 @@ class RunIn(BaseModel):
     quick: bool = False
 
 
-status_router = APIRouter(prefix="/v1/farm-monitoring", tags=["farm monitoring"])
+status_router = APIRouter(prefix="/v1/farm-monitoring", tags=["farm monitoring"], dependencies=[Depends(_read_scope)])
 
 
 # Runs started through this API, in this process: progress for the console. A restart
@@ -514,7 +582,8 @@ def start_run(body: RunIn, background_tasks: BackgroundTasks, x_tenant: Optional
     from farm_monitoring.state_updater import select_parcels
 
     tenant = _tenant(x_tenant)
-    parcels = select_parcels(store, tenant=tenant, parcel_ids=body.parcel_ids, village=body.village)
+    parcels = [p for p in select_parcels(store, tenant=tenant, parcel_ids=body.parcel_ids, village=body.village)
+               if _visible(p)]
     if not parcels:
         raise HTTPException(status_code=404, detail="no matching parcels")
     as_of = body.as_of or date.today()

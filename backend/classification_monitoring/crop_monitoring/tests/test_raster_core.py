@@ -391,3 +391,19 @@ def test_an_undecided_group_does_not_invent_a_crop_name():
         "status": "decided", "group": "long_season_kharif",
         "candidates": ["Sugarcane"], "best_rmse": 0.02, "next_group_rmse": 0.05,
     }) is None
+
+
+def test_cotton_checked_to_120_days_is_not_overruled_by_a_late_sliding_short_crop():
+    # RavindraNagar 2026: cotton checked to 120 DAS matched groundnut "sown" 18 days late,
+    # whose senescence -- the only thing that separates them -- fell after the checked period.
+    sow = date(2026, 6, 16)
+    cap = sow + timedelta(days=120)
+    days = smooth.daily_axis(START, cap)
+    z = _curve("Cotton", sow, days)
+    support = np.ones(len(days))
+    gnut = reference.CropCurve("Groundnut", t_rise=30, k_rise=0.12, t_fall=98, k_fall=0.2, peak=0.8)
+    curves = {"Cotton": reference.DEFAULT_CURVES["Cotton"], "Groundnut": gnut}
+    out = reference.crop_check(days, z, support, "Cotton", curves, date(2026, 5, 20), date(2026, 7, 31), cap)
+    assert out["disagrees"] is False
+    if out["best_alternative"] == "Groundnut" and not out["checked"]:
+        assert "cannot be told apart yet" in out["reason"]

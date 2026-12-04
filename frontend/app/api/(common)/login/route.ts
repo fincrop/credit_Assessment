@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 import { connectToDatabase } from '../../../lib/mongodb';
 import { signJWT } from '../../../lib/jwt';
+import { publicUser, sessionFor } from '../../../lib/sessionUser';
 
 const MAX_ATTEMPTS = 5;
 const WINDOW_MS = 60_000;
@@ -81,21 +82,13 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const token = await signJWT({
-      id: user._id.toString(),
-      email: user.email,
-      name: user.name,
-      role: user.role,
-    });
+    const session = await sessionFor(db, user);
+    if (!session.ok) {
+      return NextResponse.json({ error: session.reason }, { status: 403 });
+    }
+    const token = await signJWT(session.payload);
 
-    const response = NextResponse.json({
-      user: {
-        id: user._id.toString(),
-        email: user.email,
-        name: user.name,
-        role: user.role,
-      },
-    });
+    const response = NextResponse.json({ user: publicUser(session.payload) });
 
     response.cookies.set('auth-token', token, {
       httpOnly: true,

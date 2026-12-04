@@ -218,6 +218,15 @@ class EngineKnowledge:
             return None
         return tuple((float(lo), float(hi), name) for lo, hi, name in blk["bands"])
 
+    def season_length(self, crop: str) -> Optional[float]:
+        """The crop's typical season length in days (pack calendar median), used to place
+        stages and the harvest. None in a legacy run (parity: the curve's own length) or
+        when the pack has no calendar length."""
+        if self.legacy:
+            return None
+        days = (self._block(crop, "calendar") or {}).get("season_days")
+        return float(days[1]) if days and len(days) >= 2 else None
+
     def stage_das_bands(self, crop: str) -> Optional[tuple]:
         """Agronomic stages by days after sowing ((lo, hi, name), ...), or None."""
         blk = self._block(crop, "stages")
@@ -355,8 +364,16 @@ def pick_schedule(rule: Optional[dict], sow: date, stretch: float, as_of: date) 
     return picks
 
 
-def harvest_window(rule: Optional[dict], sow: date, stretch: float, curve: rf.CropCurve) -> dict:
-    """Harvest window from the pack's harvest rule (engine._harvest_window logic)."""
+def harvest_window(rule: Optional[dict], sow: date, stretch: float, curve: rf.CropCurve,
+                   season_length: Optional[float] = None) -> dict:
+    """Harvest window from the pack's harvest rule (engine._harvest_window logic).
+
+    A single-harvest crop is harvested at the end of its typical season
+    (``season_length``: the pack calendar's median) times the field's stretch. Without
+    one (legacy runs) the reference curve's own length is used, which for the
+    hand-set parametric curves is the canopy ~95% gone -- weeks after a groundnut
+    or maize harvest.
+    """
     if rule and rule.get("kind") == "multi_pick":
         start = sow + timedelta(days=int(rule["first_pick_das"] * stretch))
         end = sow + timedelta(days=int(rule["last_pick_das"] * stretch))
@@ -371,6 +388,6 @@ def harvest_window(rule: Optional[dict], sow: date, stretch: float, curve: rf.Cr
             end = min(end, date(sow.year if same_year else sow.year + 1, *latest))
         return {"kind": "multi_pick", "start": start.isoformat(), "end": end.isoformat()}
     half = int((rule or {}).get("window_half_days", 12))
-    end_das = curve.season_days * stretch
+    end_das = (season_length or curve.season_days) * stretch
     return {"kind": "single", "start": (sow + timedelta(days=int(end_das - half))).isoformat(),
             "end": (sow + timedelta(days=int(end_das + half))).isoformat()}

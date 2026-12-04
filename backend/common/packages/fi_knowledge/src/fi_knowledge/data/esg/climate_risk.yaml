@@ -1,0 +1,67 @@
+# Climate-risk exposure of an agricultural loan book (lenders).
+#
+# Context: Reserve Bank of India climate finance and climate-change risk management directions,
+# 28 Nov 2025 (commercial banks; deposit-taking NBFCs and HFCs). The rows below are the
+# platform's own working checklist around physical risk, not the text of the directions, and
+# carry no section numbers until someone maps them to the consolidated directions.
+# status: draft.
+framework: climate_risk
+name: Climate-risk exposure (lending portfolio)
+short: Climate risk
+version: "Physical risk screen v1 (Nov 2026)"
+status: draft
+commodities: [all crops]
+note: >-
+  Historical physical-risk exposure of borrower farms and the portfolio by district. Not a
+  forecast, not a credit score, no rupee figures. Map each item to the RBI directions that
+  apply to your institution.
+requirements:
+  - id: CR-LOCATE
+    ref: "Exposure data"
+    title: Borrower farms located
+    text: Every financed farm has a boundary or location so hazards can be measured where it is.
+    evidence: [field boundaries]
+    rs: "yes"
+    check: geolocation
+  - id: CR-PHYSICAL
+    ref: "Physical risk assessment"
+    title: Physical-hazard exposure per farm
+    text: Drought, extreme heat, heavy rain and flooding exposure for each financed farm, from long climate records.
+    evidence: [hazard metrics and exposure index per farm]
+    rs: "yes"
+    check: climate_exposure
+  - id: CR-PORTFOLIO
+    ref: "Portfolio concentration"
+    title: Concentration of exposure in the portfolio
+    text: How much of the financed area sits in high-exposure locations, by district and hazard.
+    evidence: [portfolio roll-up by district]
+    rs: "yes"
+    check: climate_portfolio
+  - id: CR-MITIGANT
+    ref: "Risk mitigants"
+    title: Mitigants per borrower
+    text: Irrigation, crop insurance (PMFBY) and diversification that reduce the impact of the hazards.
+    evidence: [irrigation records, insurance enrolment, crop mix]
+    rs: "partly"
+    field_task: Record irrigation source and crop-insurance enrolment for borrowers on high-exposure farms.
+  - id: CR-SCENARIO
+    ref: "Scenario analysis"
+    title: Forward-looking scenario analysis
+    text: How exposure could change under climate scenarios over the life of the loans.
+    evidence: [scenario analysis]
+    rs: "no"
+    field_task: Run a scenario analysis with projected climate data; this screen covers history only.
+  - id: CR-GOVERN
+    ref: "Governance and risk management"
+    title: Board policy and integration into credit risk management
+    text: A board-approved approach to climate risk, with limits or actions for high exposure.
+    evidence: [board policy, credit policy note]
+    rs: "no"
+    field_task: Attach the board-approved climate-risk policy and how high-exposure loans are handled.
+  - id: CR-DISCLOSE
+    ref: "Disclosure"
+    title: Disclosure inputs
+    text: Data on exposure, hazards and concentration feeding the institution's climate disclosures.
+    evidence: [evidence pack export]
+    rs: "partly"
+    field_task: Map the exported pack to the institution's disclosure template.

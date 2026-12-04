@@ -8,6 +8,7 @@
 !backend/common
 !backend/credit_assessment
 !backend/farm_monitoring
+!backend/esg_carbon
 !backend/classification_monitoring/__init__.py
 !backend/classification_monitoring/api.py
 !backend/classification_monitoring/classification_runner.py

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyJWT } from '../../../lib/jwt';
+import { publicUser } from '../../../lib/sessionUser';
 
 export async function GET(request: NextRequest) {
     const token = request.cookies.get('auth-token')?.value;
@@ -14,12 +15,5 @@ export async function GET(request: NextRequest) {
         return NextResponse.json({ user: null }, { status: 401 });
     }
 
-    return NextResponse.json({
-        user: {
-            id: payload.id,
-            email: payload.email,
-            name: payload.name,
-            role: payload.role,
-        },
-    });
+    return NextResponse.json({ user: publicUser(payload) });
 }

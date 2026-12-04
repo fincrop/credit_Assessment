@@ -190,6 +190,14 @@ export default function AoiMapInner({
       },
       onEachFeature: (feature, lyr) => {
         const p = (feature.properties || {}) as Record<string, unknown>;
+        lyr.on('click', () => onFieldClickRef.current?.(p));
+        // A caller that draws its own hover box (the farm map) turns the Leaflet label off,
+        // or passes the exact text to show.
+        if (p.tooltip === false) return;
+        if (typeof p.tooltip === 'string') {
+          lyr.bindTooltip(p.tooltip, { sticky: true, pane: 'tooltipPane' });
+          return;
+        }
         const crop = String(p.crop ?? 'Unclassified');
         const modelCrop =
           typeof p.model_top_crop === 'string' && p.model_top_crop && p.model_top_crop !== crop
@@ -204,7 +212,6 @@ export default function AoiMapInner({
             : [p.status, p.stress].filter((v) => typeof v === 'string' && v).join(' · ') || '—';
         const note = typeof p.note === 'string' && p.note ? ` · ${p.note}` : '';
         lyr.bindTooltip(`${crop}${modelCrop} · ${ha} ha · ${conf}${note}`, { sticky: true, pane: 'tooltipPane' });
-        lyr.on('click', () => onFieldClickRef.current?.(p));
       },
     });
     group.addLayer(layer);

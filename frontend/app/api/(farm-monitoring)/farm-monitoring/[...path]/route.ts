@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { forwardToGateway, requireConsoleUser } from '../../../../lib/pipelineProxy';
+import { farmScopeHeaders } from '../../../../lib/ownerScope';
 
 /**
  * Farm Monitoring proxy: /api/farm-monitoring/<path> -> gateway.
@@ -25,7 +26,7 @@ import { forwardToGateway, requireConsoleUser } from '../../../../lib/pipelinePr
 const ID = '[A-Za-z0-9_-]{3,80}';
 const RULES: Array<{ re: RegExp; methods: string[]; upstream: (m: RegExpMatchArray) => string }> = [
   { re: /^parcels$/, methods: ['GET', 'POST'], upstream: () => '/v1/parcels' },
-  { re: new RegExp(`^parcels/(${ID})$`), methods: ['GET'], upstream: (m) => `/v1/parcels/${m[1]}` },
+  { re: new RegExp(`^parcels/(${ID})$`), methods: ['GET', 'PATCH'], upstream: (m) => `/v1/parcels/${m[1]}` },
   {
     re: new RegExp(`^parcels/(${ID})/(confirm-boundary|verify)$`),
     methods: ['POST'],
@@ -61,10 +62,13 @@ async function handle(req: NextRequest, context: { params: Promise<{ path: strin
     }
     // Land-cover verification pulls three years of imagery: allow it time.
     const timeout = path.endsWith('/verify') || req.nextUrl.searchParams.get('verify') === 'true' ? 600000 : 120000;
-    return forwardToGateway(req, rule.upstream(m), timeout);
+    // Who may see which farm (organisation head / field executive) is enforced by the gateway
+    // from these headers; the browser can never set them.
+    return forwardToGateway(req, rule.upstream(m), timeout, farmScopeHeaders(auth.user));
   }
   return NextResponse.json({ error: 'Unknown Farm Monitoring route' }, { status: 404 });
 }
 
 export const GET = handle;
 export const POST = handle;
+export const PATCH = handle;

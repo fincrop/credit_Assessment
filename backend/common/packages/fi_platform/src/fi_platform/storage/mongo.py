@@ -17,6 +17,8 @@ COLLECTIONS = {
     "ground_truth": "ground_truth",
     "rasters": "parcel_rasters",
     "baselines": "village_baselines",
+    "esg_projects": "esg_projects",
+    "esg_evidence": "esg_evidence",
 }
 
 
@@ -81,6 +83,9 @@ def ensure_indexes(db: Any) -> None:
                                             name="parcel_product_date")
     db[COLLECTIONS["baselines"]].create_index([("village_key", 1), ("season", 1), ("year", 1), ("as_of", -1)],
                                               name="village_season_asof")
+    db[COLLECTIONS["esg_projects"]].create_index([("tenant", 1), ("org_id", 1)], name="tenant_org")
+    db[COLLECTIONS["esg_evidence"]].create_index([("project_id", 1), ("framework", 1), ("parcel_id", 1), ("check", 1)],
+                                                 name="project_framework_parcel_check")
 
 
 def connect(uri: str, database: str) -> Any:

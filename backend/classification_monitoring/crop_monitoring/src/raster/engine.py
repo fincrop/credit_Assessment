@@ -104,12 +104,17 @@ class VillageRequest:
     # without this, a lone farm is compared with a curve running weeks ahead of it.
     # Off by default, so village runs (which compare against same-crop cohorts) are unchanged.
     adapt_to_field: bool = False
+    # Farm Monitoring: fill cloudy Sentinel-2 dates per field (src/raster/impute.py) for the
+    # maps and a per-field gap-fill log. Stress, yield and timing keep using real looks only.
+    # Off by default, so village runs keep their exact output.
+    impute: bool = False
 
 
 # Field-adapted timing (adapt_to_field): where the crop's canopy may really have started,
 # relative to the declared date, and how much longer or shorter its season may run than
 # the reference. Generic bounds, not regional values.
 ADAPT_EARLY_DAYS = 30
+ADAPT_EMERGENCE_DAYS = 10       # sowing to a visible canopy: a field bare on day d was sown after d - this
 ADAPT_LATE_DAYS = 90
 ADAPT_STRETCHES = (0.8, 0.9, 1.0, 1.1, 1.2, 1.35, 1.5, 1.65, 1.8)
 ADAPT_MAX_RMSE = 0.12           # NDVI; a worse fit is not trusted and the declared timing stays
@@ -202,7 +207,7 @@ def _radar_fields(s1: Optional[SceneStack], lab: np.ndarray, n: int):
 
 
 def _stage(crop: str, das: Optional[int], stretch: float, curve: rf.CropCurve, harvested: bool,
-           bands: Optional[tuple] = None) -> str:
+           bands: Optional[tuple] = None, season_length: Optional[float] = None) -> str:
     """Stage name from the pack's stage bands (tau = DAS / season length)."""
     if harvested:
         return "harvested"
@@ -210,7 +215,7 @@ def _stage(crop: str, das: Optional[int], stretch: float, curve: rf.CropCurve, h
         return "unknown"
     if das < 0:
         return "pre-sowing"
-    tau = min(das / max(curve.season_days * stretch, 1.0), 1.0)
+    tau = min(das / max((season_length or curve.season_days) * stretch, 1.0), 1.0)
     if bands is None:
         return stage_name(get_prior(crop), tau)
     if tau <= 0:
@@ -239,7 +244,7 @@ def _crop_stage(kb: kn.EngineKnowledge, crop: str, sow: Optional[date], day: dat
     rule = kb.harvest_rule(crop) or {}
     multi = rule.get("kind") == "multi_pick"
     if multi:
-        window = kn.harvest_window(rule, sow, stretch, curve)
+        window = kn.harvest_window(rule, sow, stretch, curve, kb.season_length(crop))
         if day > date.fromisoformat(window["end"]):
             return "harvested"
         if day >= date.fromisoformat(window["start"]):
@@ -253,7 +258,8 @@ def _crop_stage(kb: kn.EngineKnowledge, crop: str, sow: Optional[date], day: dat
             if lo <= eff < hi:
                 return name
         return bands[-1][2]
-    return _stage(crop, das, stretch, curve, harvested and not multi, kb.stage_bands(crop))
+    return _stage(crop, das, stretch, curve, harvested and not multi, kb.stage_bands(crop),
+                  kb.season_length(crop))
 
 
 def _expected_senescence_das(kb: kn.EngineKnowledge, crop: str) -> Optional[int]:
@@ -268,12 +274,26 @@ def _expected_senescence_das(kb: kn.EngineKnowledge, crop: str) -> Optional[int]
     return int(rule["first_pick_das"]) if rule.get("first_pick_das") else None
 
 
+RECORD_RISE_MIN = 0.25   # NDVI rise from the declared sowing to the peak that shows a crop cycle
+
+
+def _rise_after_record(days: list, ndvi: np.ndarray, sow: date, peak_i: int) -> bool:
+    """True when the smoothed canopy peaks after the declared sowing, at least
+    RECORD_RISE_MIN above its value on that date."""
+    if peak_i < 0 or not days or sow < days[0] or sow > days[-1]:
+        return False
+    k = (sow - days[0]).days
+    if peak_i <= k or not (np.isfinite(ndvi[k]) and np.isfinite(ndvi[peak_i])):
+        return False
+    return float(ndvi[peak_i] - ndvi[k]) >= RECORD_RISE_MIN
+
+
 def _harvest_window(crop: str, sow: date, stretch: float, curve: rf.CropCurve,
                     kb: Optional[kn.EngineKnowledge] = None) -> dict:
     """Harvest window from the pack's harvest rule (single, or multi-pick such
     as rainfed Marathwada cotton picked October to January)."""
     kb = kb or kn.EngineKnowledge("kharif")
-    return kn.harvest_window(kb.harvest_rule(crop), sow, stretch, curve)
+    return kn.harvest_window(kb.harvest_rule(crop), sow, stretch, curve, kb.season_length(crop))
 
 
 def _multi_pick_note(kb: Optional[kn.EngineKnowledge], crop: str) -> str:
@@ -301,6 +321,7 @@ def run(req: VillageRequest, inputs: Optional[Inputs] = None,
     # crop it was made for, not to overrule another crop's name.
     checked_curves = {k: c for k, c in curves_lib.items() if c.source != kn.DERIVED_CURVE_SOURCE}
     groups = kb.groups(curves_lib)
+    group_of = {c: g for g, cs in groups.items() for c in cs}
     group_names = kb.group_names(req.fields, groups)
 
     progress("Indices and Landsat cross-calibration")
@@ -335,7 +356,7 @@ def run(req: VillageRequest, inputs: Optional[Inputs] = None,
     r_cr = r_vh - r_vv
     r_bare = sw.radar_bare(r_vh, r_cr, sar_ref) if len(r_dates) else None
     pheno = ph.detect(days, smooth["ndvi"], od, series["ndvi"], W, kb.peak_search_start(run_crops, y),
-                      radar_dates=r_dates, radar_bare=r_bare)
+                      radar_dates=r_dates, radar_bare=r_bare, harvest_from_looks=not kb.legacy)
     support = np.zeros((len(days), n), np.float32)
     for t, d in enumerate(od):
         k = (d - start).days
@@ -381,6 +402,14 @@ def run(req: VillageRequest, inputs: Optional[Inputs] = None,
         if rec["last_clear_observation"]:
             rec["last_clear_observation"] = rec["last_clear_observation"].isoformat()
         status = int(pheno.status[j])
+        # Farm Monitoring with the farmer's sowing date: the green-up need not be dated from a
+        # bare-soil look -- the record dates it. A field never seen bare before sowing (weeds or
+        # residue keep NDVI above BARE_NDVI) still has a crop cycle when its canopy clearly rises
+        # after the declared date. Village runs (no adapt_to_field) keep the strict rule.
+        if (status == ph.STATUS_GREEN_AT_START and req.adapt_to_field and fid in req.sowing_records
+                and _rise_after_record(days, smooth["ndvi"][:, j], req.sowing_records[fid], int(pheno.peak_i[j]))):
+            status = ph.STATUS_OK
+            rec["qa_flags"].append("green_up_dated_by_farm_record")
         rec["phenology_status"] = {0: "ok", 1: "green_at_start", 2: "no_cycle", 3: "no_data"}[status]
         if rec["n_clear_looks"] < MIN_CLEAR_LOOKS:
             rec["qa_flags"].append("few_clear_looks")
@@ -502,6 +531,14 @@ def run(req: VillageRequest, inputs: Optional[Inputs] = None,
             check_lib = {**checked_curves, crop: curves_lib[crop]} if crop in curves_lib else checked_curves
             check = rf.crop_check(days, z, sup_check, crop, check_lib, sow_from, sow_to,
                                   min(req.as_of, check_cap) if check_cap else req.as_of)
+            # Inside one crop group (soybean, bajra, groundnut, maize ...) 10 m curves are
+            # near-identical: a better fit there is a candidate, not grounds to overrule the
+            # stated crop. Disputes across groups (soybean labelled cotton) still stand.
+            same_group = group_of.get(crop)
+            if check.get("disagrees") and same_group and same_group == group_of.get(check.get("best_alternative")):
+                check["disagrees"] = False
+                check["same_group"] = same_group
+                rec["qa_flags"].append("alternative_in_same_crop_group")
             rec["phenology_check"] = {k: v for k, v in check.items() if k != "fits"}
             if check.get("disagrees"):
                 rec["qa_flags"].append("phenology_disagrees_with_class")
@@ -520,7 +557,8 @@ def run(req: VillageRequest, inputs: Optional[Inputs] = None,
         stretch = fit.stretch if fit is not None else 1.0
         das = (req.as_of - sow).days if sow else None
         if req.adapt_to_field and sow and stage_curve is not None and status == ph.STATUS_OK:
-            adapted = _adapt_timing(days, z, sup, stage_curve, sow, req.as_of)
+            adapted = _adapt_timing(days, z, sup, stage_curve, sow, req.as_of,
+                                    bare_until=_last_bare_look(od, series["ndvi"][:, j], W[:, j], days[pheno.peak_i[j]]))
             rec["sowing_model"] = adapted
             if adapted.get("used"):
                 sow = date.fromisoformat(adapted["date"])
@@ -550,6 +588,14 @@ def run(req: VillageRequest, inputs: Optional[Inputs] = None,
                           "date": days[pheno.harvest_i[j]].isoformat() if harvested else None}
         if sow and stage_curve is not None:
             rec["harvest"]["window"] = _harvest_window(stage_crop, sow, stretch, stage_curve, kb)
+            if harvested and not multi_pick and not kb.legacy:
+                # Seen beats expected: once the canopy is seen gone, the window is that
+                # date, between the last clear look before it and the look itself.
+                seen = days[pheno.harvest_i[j]]
+                before = [d for d, w in zip(od, W[:, j]) if w > 0 and d < seen]
+                rec["harvest"]["window"] = {"kind": "single", "basis": "observed",
+                                            "start": (max(before) if before else seen).isoformat(),
+                                            "end": seen.isoformat()}
             if multi_pick:
                 picks = kn.pick_schedule(hrule, sow, stretch, req.as_of)
                 rec["harvest"]["picks"] = picks
@@ -677,10 +723,17 @@ def run(req: VillageRequest, inputs: Optional[Inputs] = None,
         except Exception as exc:  # noqa: BLE001
             village_condition = {"status": "unavailable", "reason": str(exc)[:200]}
 
+    imputation = None
+    if req.impute and s2_idx:
+        progress("Cloud gap filling")
+        imputation = _impute(req, inputs, masks, ids, s2_idx, recs, curve_by_id, curves_lib, od, series, W,
+                             (r_dates, r_vh, r_vv))
+
     products = None
     if req.out_dir is not None:
         progress("Raster products")
-        products = _write_products(req, inputs, masks, lab, ids, s2_idx, s2_share, recs, curve_by_id, bank)
+        products = _write_products(req, inputs, masks, lab, ids, s2_idx, s2_share, recs, curve_by_id, bank,
+                                   imputation)
 
     doc = _document(req, recs, masks, onset, cal, products, inputs, curves_lib, kb)
     doc["village_condition"] = village_condition
@@ -697,14 +750,24 @@ def run(req: VillageRequest, inputs: Optional[Inputs] = None,
         for r in doc["records"]:
             r["looks"] = recs[str(r["field_id"])].get("stress_looks") or []
         doc["weather"] = _weather_detail(inputs.weather, bucket)
+    if req.impute:
+        for r in doc["records"]:
+            r["gap_fills"] = recs[str(r["field_id"])].get("gap_fills") or []
     doc["knowledge"] = kb.provenance(r["crop"] for r in recs.values() if r["crop"] not in UNKNOWN_CROPS)
     doc["knowledge"]["onset_rule"] = {"source": onset_source, "anchors_sowing": onset_anchored,
                                       **{k: getattr(onset_rule, k) for k in onset_rule.__dataclass_fields__}}
     return doc
 
 
+def _last_bare_look(obs_dates: list, ndvi: np.ndarray, weight: np.ndarray, before: date) -> Optional[date]:
+    """The last clear look with bare soil (NDVI below BARE_NDVI) before ``before`` (the peak)."""
+    bare = [d for d, v, w in zip(obs_dates, ndvi, weight)
+            if w > 0 and np.isfinite(v) and v < ph.BARE_NDVI and d < before]
+    return max(bare) if bare else None
+
+
 def _adapt_timing(days: list, z: np.ndarray, sup: np.ndarray, curve: rf.CropCurve, declared: date,
-                  as_of: date) -> dict:
+                  as_of: date, bare_until: Optional[date] = None) -> dict:
     """Fit the reference curve's start and duration to the field's own NDVI around the declared date.
 
     Returns the model's establishment date (the curve's day 0 on this field) and season
@@ -712,6 +775,11 @@ def _adapt_timing(days: list, z: np.ndarray, sup: np.ndarray, curve: rf.CropCurv
     the canopy has not been seen, and then the declared timing stands.
     """
     lo = declared - timedelta(days=ADAPT_EARLY_DAYS)
+    # The field was still bare on its last bare look: the crop cannot have been established
+    # much before it (Ankireddypally 2026: bare on the declared date, NDVI 0.14; a fast,
+    # irrigated canopy had pulled the fit 26 days earlier).
+    if bare_until is not None and bare_until - timedelta(days=ADAPT_EMERGENCE_DAYS) > lo:
+        lo = min(bare_until - timedelta(days=ADAPT_EMERGENCE_DAYS), declared)
     hi = min(declared + timedelta(days=ADAPT_LATE_DAYS), as_of)
     if hi <= lo:
         return {"used": False, "reason": "season too short to fit"}
@@ -760,17 +828,50 @@ def _record_status(rec: dict) -> str:
     return "confirmed" if agrees else "provisional"
 
 
-def _write_products(req, inputs, masks, lab, ids, s2_idx, s2_share, recs, curve_by_id, bank):
+def _impute(req, inputs, masks, ids, s2_idx, recs, curve_by_id, curves_lib, od, series, W, radar):
+    """Per-field cloud gap filling (impute.py) on the season's Sentinel-2 dates."""
+    from src.raster import impute as im
+
+    ctxs = []
+    for j, fid in enumerate(ids):
+        rec, c = recs[fid], curve_by_id.get(fid)
+        crop = rec.get("crop")
+        h = rec.get("harvest") or {}
+        end = date.fromisoformat(h["date"]) if h.get("observed") and h.get("date") else req.as_of
+        ctxs.append(im.FieldContext(field_id=fid, j=j, pixels=masks[fid].full,
+                                    curve=curves_lib.get(crop) if crop else None,
+                                    sowing=c.sowing if c is not None else None,
+                                    stretch=float(c.stretch) if c is not None else 1.0, end=end))
+    s1 = inputs.s1
+    result = im.impute(inputs.s2.dates, s2_idx, inputs.s2.bands.get("cs_cdf"), ctxs, od,
+                       {k: series[k] for k in ("ndvi", "ndre", "ndmi") if k in series}, W, radar, inputs.weather,
+                       s1_vh=s1.bands.get("VH") if s1 is not None and s1.n else None,
+                       s1_dates=list(s1.dates) if s1 is not None and s1.n else None)
+    for fid in ids:
+        recs[fid]["gap_fills"] = [f.to_dict() for f in result.fills.get(fid, [])]
+    return result
+
+
+def _write_products(req, inputs, masks, lab, ids, s2_idx, s2_share, recs, curve_by_id, bank, imputation=None):
     idx = pr.ProductIndex(req.out_dir)
     grid = inputs.grid
     in_fields = lab > 0
     if s2_idx:
         for t, d in enumerate(inputs.s2.dates):
+            filled = imputation.images.get(t) if imputation is not None else None
             clear = float(np.isfinite(s2_idx["ndvi"][t][in_fields]).mean()) if in_fields.any() else 0.0
-            if clear < PRODUCT_CLEAR_MIN:
+            if clear < PRODUCT_CLEAR_MIN and not filled:
                 continue
             for name in ("ndvi", "ndre", "ndmi"):
-                idx.add(name, s2_idx[name][t], grid, when=d, sensor="Sentinel-2", clear_fraction=clear)
+                if filled and name in filled:
+                    item = idx.add(name, filled[name], grid, when=d, sensor="Sentinel-2", clear_fraction=clear,
+                                   note="Cloud gaps filled (field level + spatial pattern); see quality per farm")
+                    item["imputed"] = True
+                    item["quality"] = imputation.quality.get(t, {})
+                else:
+                    idx.add(name, s2_idx[name][t], grid, when=d, sensor="Sentinel-2", clear_fraction=clear)
+            if clear < PRODUCT_CLEAR_MIN:
+                continue                       # a filled-only date: no water, anomaly or class maps
             if req.detail and "B3" in inputs.s2.bands and "B8" in inputs.s2.bands:
                 # Surface water (McFeeters NDWI, green vs NIR): flooding, waterlogging, irrigation.
                 ndwi = ix._nd(inputs.s2.bands["B3"][t], inputs.s2.bands["B8"][t])

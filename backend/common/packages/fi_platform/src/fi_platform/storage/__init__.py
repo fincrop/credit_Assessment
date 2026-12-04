@@ -24,10 +24,11 @@ from dataclasses import dataclass
 from typing import Any, Callable
 
 from .collection import Collection, DuplicateId, MemoryCollection
-from .models import (Alert, GroundTruth, Lgd, Observation, Parcel, ParcelRaster, ParcelSeasonState, VillageBaseline,
-                     new_id, normalize_geometry, stable_id, village_key)
-from .repositories import (AlertRepository, BaselineRepository, Conflict, GroundTruthRepository,
-                           ObservationRepository, ParcelRepository, RasterRepository, StateRepository)
+from .models import (Alert, EsgProject, EvidenceItem, GroundTruth, Lgd, Observation, Parcel, ParcelRaster,
+                     ParcelSeasonState, VillageBaseline, new_id, normalize_geometry, stable_id, village_key)
+from .repositories import (AlertRepository, BaselineRepository, Conflict, EsgProjectRepository, EvidenceRepository,
+                           GroundTruthRepository, ObservationRepository, ParcelRepository, RasterRepository,
+                           StateRepository)
 
 STORAGE_ENV = "FI_STORAGE"          # "supabase" (alias "postgres"), "mongo" or "memory"
 DATABASE_URL_ENV = "DATABASE_URL"
@@ -43,6 +44,8 @@ class Storage:
     rasters: RasterRepository
     baselines: BaselineRepository
     backend: str
+    esg_projects: EsgProjectRepository = None  # type: ignore[assignment]  (set by Storage.over)
+    esg_evidence: EvidenceRepository = None    # type: ignore[assignment]
 
     @classmethod
     def over(cls, make: Callable[[str], Collection], backend: str) -> "Storage":
@@ -51,7 +54,8 @@ class Storage:
                    alerts=AlertRepository(make("alerts")),
                    ground_truth=GroundTruthRepository(make("ground_truth")),
                    rasters=RasterRepository(make("rasters")), baselines=BaselineRepository(make("baselines")),
-                   backend=backend)
+                   backend=backend, esg_projects=EsgProjectRepository(make("esg_projects")),
+                   esg_evidence=EvidenceRepository(make("esg_evidence")))
 
 
 def memory_storage() -> Storage:
@@ -112,6 +116,6 @@ def storage_from_env() -> Storage:
     return mongo_storage(connect(uri, db_name))
 
 
-__all__ = ["Alert", "Conflict", "DuplicateId", "GroundTruth", "Lgd", "Observation", "Parcel", "ParcelRaster",
+__all__ = ["Alert", "Conflict", "DuplicateId", "EsgProject", "EvidenceItem", "GroundTruth", "Lgd", "Observation", "Parcel", "ParcelRaster",
            "ParcelSeasonState", "Storage", "VillageBaseline", "village_key", "memory_storage", "mongo_storage", "new_id", "normalize_geometry",
            "postgres_storage", "resolve_backend", "stable_id", "storage_from_env"]

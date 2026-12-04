@@ -29,6 +29,8 @@ PEAK_CONFIRM_DROP = 0.05  # curve must fall this much after the peak to call it 
 PEAK_CONFIRM_DAYS = 10
 BARE_LOOKBACK = 45        # days before the base a bare look still counts
 
+HARVEST_LOOK_FRACTION = 0.50  # a clear look this far down from the peak: the canopy is off
+
 STATUS_OK = 0
 STATUS_GREEN_AT_START = 1   # never seen bare before the rise: not a datable green-up
 STATUS_NO_CYCLE = 2         # no seasonal rise of crop size
@@ -72,6 +74,7 @@ def detect(
     min_obs: int = 6,
     radar_dates: Optional[list[date]] = None,
     radar_bare: Optional[np.ndarray] = None,
+    harvest_from_looks: bool = False,
 ) -> Phenology:
     """Milestones for each column of the daily smoothed curve z (D, N).
 
@@ -125,6 +128,8 @@ def detect(
     eos_i = np.where(eos_cross.any(axis=0), eos_cross.argmax(axis=0), -1)
     hv_cross = after_peak & (zz <= (base + HARVEST_FRACTION * amp)[None, :])
     harvest_i = np.where(hv_cross.any(axis=0), hv_cross.argmax(axis=0), -1)
+    if harvest_from_looks and len(raw_dates):
+        harvest_i = _harvest_from_looks(raw_dates, raw_ndvi, raw_weight, days[0], peak_i, base, amp, harvest_i)
 
     tail_drop = peak - zz[-1]
     peak_final = (peak_i <= D - 1 - PEAK_CONFIRM_DAYS) & (tail_drop >= PEAK_CONFIRM_DROP)
@@ -162,3 +167,23 @@ def gdd(tmean_by_day: dict[date, float], start: date, end: date, base_temp: floa
             total += max(0.0, min(t, ceiling) - base_temp)
         d += timedelta(days=1)
     return total
+
+
+def _harvest_from_looks(raw_dates, raw_ndvi, raw_weight, day0, peak_i, base, amp, harvest_i):
+    """Harvest date from the real looks, not the smoothed curve.
+
+    The smoothed curve reaches ``base + HARVEST_FRACTION * amp`` one to two weeks after
+    the canopy is cut or uprooted (Rajula groundnut 2026: NDVI 0.84 -> 0.36 in nine
+    days, smoothed crossing two weeks later). The harvest is the first clear look after
+    the peak that is below half the seasonal amplitude, taken only where the smoothed
+    curve confirms the season ended (``harvest_i`` set) and never later than it.
+    """
+    raw_k = np.array([(d - day0).days for d in raw_dates])
+    level = base + HARVEST_LOOK_FRACTION * amp
+    out = harvest_i.copy()
+    for j in np.flatnonzero(harvest_i >= 0):
+        seen = (raw_weight[:, j] > 0) & np.isfinite(raw_ndvi[:, j])
+        hit = seen & (raw_k > peak_i[j]) & (raw_k <= harvest_i[j]) & (raw_ndvi[:, j] <= level[j])
+        if hit.any():
+            out[j] = int(raw_k[hit].min())
+    return out

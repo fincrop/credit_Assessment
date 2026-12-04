@@ -14,11 +14,15 @@ import { usePathname } from 'next/navigation';
 import { useAuth } from '../providers/AuthProvider';
 import { clearAgriStackSession, hasAgriStackSession, readSessionCreds } from '../../lib/agristackSession';
 import { ROLE_LABELS, activeHref, navFor, normalizeRole, type NavItem, type NavSection, type Role } from '../../lib/access';
-import { recentSeasons } from '../../lib/season';
+import { ALL_SEASONS, seasonOptions } from '../../lib/season';
 import { ScopeProvider, useScope, type Place } from './ScopeProvider';
 import { IconCalendar, IconChevronDown, IconClose, IconLogout, IconMenu, IconPanel, IconPin } from './icons';
 
 const BARE_PATHS = ['/login'];
+/** Overview pages that read the location scope; the filter shows only there. */
+const SCOPE_PAGES = ['/', '/credit', '/farm-monitoring', '/clusters', '/esg'];
+/** Overview pages that filter their farms by season; the season picker shows only there. */
+const SEASON_PAGES = ['/', '/farm-monitoring'];
 const COLLAPSE_KEY = 'zucarto.nav.collapsed';
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
@@ -101,7 +105,7 @@ function ShellFrame({
       )}
 
       <div className="flex-1 min-w-0 flex flex-col">
-        <TopBar role={role} userName={userName} onMenu={() => setDrawer(true)} />
+        <TopBar role={role} userName={userName} pathname={pathname} onMenu={() => setDrawer(true)} />
         <main id="main" className="flex-1 min-w-0">
           {children}
         </main>
@@ -227,9 +231,18 @@ function SidebarItem({ item, active, collapsed }: { item: NavItem; active: strin
 
 /* ---------------------------------------------------------------- top bar */
 
-function TopBar({ role, userName, onMenu }: { role: Role; userName: string; onMenu: () => void }) {
+function TopBar({ role, userName, pathname, onMenu }: { role: Role; userName: string; pathname: string; onMenu: () => void }) {
   const scope = useScope();
-  const seasons = useMemo(() => recentSeasons(), []);
+  const counts = scope.seasonCounts;
+  const seasons = useMemo(() => seasonOptions(counts), [counts]);
+  const showScope = SCOPE_PAGES.includes(pathname);
+  const showSeason = SEASON_PAGES.includes(pathname);
+  const total = counts ? Object.values(counts).reduce((a, b) => a + b, 0) : null;
+  const optionLabel = (id: string, label: string) => {
+    if (!counts) return label;
+    const n = id === ALL_SEASONS.id ? total ?? 0 : counts[id] ?? 0;
+    return `${label} · ${n} ${n === 1 ? 'farm' : 'farms'}`;
+  };
   const initials =
     userName
       .split(/\s+/)
@@ -249,9 +262,11 @@ function TopBar({ role, userName, onMenu }: { role: Role; userName: string; onMe
         <IconMenu />
       </button>
 
-      <ScopePicker />
+      {showScope && <ScopePicker />}
 
-      <label className="flex h-10 items-center gap-2 rounded-lg border border-rule-strong bg-card pl-3 pr-2 text-[13px] text-ink">
+      {showSeason && (
+      <label className="flex h-10 items-center gap-2 rounded-lg border border-rule-strong bg-card pl-3 pr-2 text-[13px] text-ink"
+             title="Crop season the farms were monitored in">
         <IconCalendar className="text-ink-2" />
         <span className="sr-only">Season</span>
         <select
@@ -264,11 +279,12 @@ function TopBar({ role, userName, onMenu }: { role: Role; userName: string; onMe
         >
           {seasons.map((s) => (
             <option key={s.id} value={s.id}>
-              {s.label}
+              {optionLabel(s.id, s.label)}
             </option>
           ))}
         </select>
       </label>
+      )}
 
       <div className="ml-auto">
         <UserMenu role={role} userName={userName} initials={initials} />
@@ -322,12 +338,17 @@ function UserMenu({ role, userName, initials }: { role: Role; userName: string; 
               <p className="truncate text-[14px] font-semibold text-ink">{userName}</p>
               <p className="truncate text-xs text-ink-muted">{user?.email}</p>
               <span className="mt-1 inline-block rounded-full bg-ok-bg px-2 py-0.5 text-[11px] font-semibold text-ok">{ROLE_LABELS[role]}</span>
+              {user?.org_name && (
+                <p className="mt-1 truncate text-xs text-ink-2">
+                  {user.org_name} · {user.org_role === 'head' ? 'sees the whole organisation' : 'sees own records'}
+                </p>
+              )}
             </div>
           </div>
           <div className="border-t border-rule-soft py-1.5">
             <p className="label-mono px-3 pb-1 pt-1 text-[10px]">This session</p>
             <button type="button" role="menuitem" className={item}
-                    onClick={() => { scope.setState(null); scope.setSeason(recentSeasons()[0]); setOpen(false); }}>
+                    onClick={() => { scope.setState(null); scope.setSeason(ALL_SEASONS); setOpen(false); }}>
               <IconPin className="text-ink-2" />
               <span className="min-w-0 flex-1">
                 Reset location and season

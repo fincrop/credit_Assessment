@@ -55,6 +55,9 @@ CONFIRMED_STATUSES = ("confirmed", "provisional")
 # bare soil to see emergence) up to the farmer's expected harvest plus a short grace.
 PRE_SOWING_DAYS = 30
 HARVEST_GRACE_DAYS = 15
+SHARED_RUN_DAYS = 10
+NO_CROP_SEEN_DAS = 45
+SOWING_CHECK_DAYS = 14          # canopy this far from the declared date: the declared sowing is corrected           # a sown field crop shows a canopy rise well within this many days            # parcels of one village whose cycles end this close share an engine run
 CLASS_PRODUCTS = ("stress_class", "stage")
 
 
@@ -135,25 +138,61 @@ def state_from_record(p: Parcel, rec: dict, *, season: str, year: int, as_of: da
     status = rec.get("status")
     observed = rec.get("crop") if status in CONFIRMED_STATUSES else \
         ((rec.get("phenology_check") or {}).get("best_alternative") or None)
+    # Decision 4.7 / 4.18: a village-context parcel is too small for its own pixels to
+    # describe it (edge pixels dominate), so no parcel stress, look classes or yield index.
+    small = p.pixel_class == "village_context"
+    sowing_model = dict(rec.get("sowing_model") or {})
+    clock = crop_clock_start(p)
+    if clock and p.declared_sowing and clock != p.declared_sowing:
+        sowing_model["transplanted_on"] = p.declared_sowing.isoformat()
+        sowing_model["nursery_days"] = (p.declared_sowing - clock).days
+    sowing_dates = (_day(sowing.get("p10")), _day(sowing.get("date")), _day(sowing.get("p90")))
+    check = declared_sowing_check(p, sowing_model)
+    if check:
+        sowing_model["declared_check"] = check
+        if check["status"] == "corrected":
+            seen = date.fromisoformat(check["observed"])
+            sowing_dates = (seen - timedelta(days=7), seen, seen + timedelta(days=7))
+    harvest = rec.get("harvest") or {}
+    stage = rec.get("stage")
+    das = rec.get("das") if isinstance(rec.get("das"), int) else None
+    if check and check["status"] == "corrected":
+        das = (as_of - sowing_dates[1]).days
+    # A declared crop whose canopy never rose, well after sowing, is not "maturing":
+    # say that no crop cycle is seen, with no harvest window or yield.
+    no_crop = rec.get("phenology_status") == "no_cycle" and das is not None and das >= NO_CROP_SEEN_DAS
+    if no_crop:
+        stage, harvest_window, observed = "no_crop_seen", {}, None
+    elif p.declared_harvest and as_of >= p.declared_harvest:
+        stage = "harvested"            # the farmer's harvest ends the crop, whatever greens up later
+    looks = [_look(lk) for lk in rec.get("looks") or []]
+    if small:
+        looks = [{**{k: v for k, v in lk.items() if k in ("date", "das")}, "class": "village_context"}
+                 for lk in looks]
     return ParcelSeasonState(
         parcel_id=p.parcel_id, season=season, year=year, as_of=as_of, run_id=run_id,
         crop_declared=p.declared_crop, crop_observed=observed,
-        sowing_p10=_day(sowing.get("p10")), sowing_p50=_day(sowing.get("date")), sowing_p90=_day(sowing.get("p90")),
-        stage=rec.get("stage"),
+        sowing_p10=sowing_dates[0], sowing_p50=sowing_dates[1], sowing_p90=sowing_dates[2],
+        stage=stage,
         health_percentile=None,                # village-cohort percentile: not produced by this engine run yet
         stress_class=(stress.get("latest_class") if stress.get("status") == "scored"
-                      and stress.get("reference") != "none" else None),
+                      and stress.get("reference") != "none" and not small else None),
         harvest_start=_day(harvest_window.get("start")), harvest_end=_day(harvest_window.get("end")),
+        harvest_observed=_day(harvest.get("date")) if harvest.get("observed") and not no_crop else None,
         picks=list((rec.get("harvest") or {}).get("picks") or []),
         low_resolution=bool(rec.get("low_resolution")),
         pixel_class=p.pixel_class,
-        das=rec.get("das") if isinstance(rec.get("das"), int) else None,
-        sowing_model=dict(rec.get("sowing_model") or {}),
+        das=das,
+        sowing_model=sowing_model,
         last_clear_observation=_day(rec.get("last_clear_observation")),
-        looks=[_look(lk) for lk in rec.get("looks") or []],
+        looks=looks,
+        gap_fills=list(rec.get("gap_fills") or []),
         weather=_weather(document),
-        yield_estimate={k: v for k, v in (rec.get("yield") or {}).items()
-                        if k in ("basis", "yield_index", "yield_t_ha", "yield_p10", "yield_p90", "label", "note")},
+        yield_estimate=({"basis": "no_crop_seen", "note": "No crop cycle seen in the imagery."} if no_crop else
+                        {"basis": "village_context",
+                         "note": "Plot too small for a parcel estimate; see the village baseline."} if small else
+                        {k: v for k, v in (rec.get("yield") or {}).items()
+                         if k in ("basis", "yield_index", "yield_t_ha", "yield_p10", "yield_p90", "label", "note")}),
         versions=dict(document.get("models") or {}),
         knowledge=dict(document.get("knowledge") or {}),
     )
@@ -236,7 +275,126 @@ def monitoring_window(p: Parcel, as_of: date) -> tuple[Optional[date], Optional[
     end = as_of
     if p.declared_harvest:
         end = min(as_of, p.declared_harvest + timedelta(days=HARVEST_GRACE_DAYS))
+    else:
+        # No harvest date: the crop cycle still ends. Stop at the crop's longest
+        # expected season (Knowledge Library) plus grace, so a past season is
+        # answered for that cycle and never read into the next crop.
+        cycle_end = expected_cycle_end(p)
+        if cycle_end is not None:
+            end = min(as_of, cycle_end)
     return end, None
+
+
+def declared_sowing_check(p: Parcel, sowing_model: dict) -> Optional[dict]:
+    """Does the canopy agree with the farmer's sowing date?
+
+    When the field-timing fit is trusted (``used``) and puts establishment two weeks or
+    more from the declared date, the observed date is the sowing estimate (+/- 7 days)
+    and the declared one is kept beside it. A transplanted crop is not checked: its
+    nursery weeks are invisible from space.
+    """
+    if not p.declared_sowing or not sowing_model.get("used") or p.sowing_type == "transplanting":
+        return None
+    shift = sowing_model.get("shift_days")
+    observed = sowing_model.get("date")
+    if not isinstance(shift, (int, float)) or not observed:
+        return None
+    if abs(shift) < SOWING_CHECK_DAYS:
+        return {"status": "consistent", "declared": p.declared_sowing.isoformat(), "observed": observed,
+                "days": int(shift)}
+    return {"status": "corrected", "declared": p.declared_sowing.isoformat(), "observed": observed,
+            "days": int(shift),
+            "note": (f"The canopy started about {abs(int(shift))} days "
+                     f"{'before' if shift < 0 else 'after'} the declared sowing date; the observed date is used.")}
+
+
+def crop_season(p: Parcel, by_month: str) -> Optional[tuple[str, int]]:
+    """(season, year) from the crop's own pack when it has no ``by_month`` season, else None.
+
+    The sowing-month rule calls an August or September sowing kharif; a crop the library
+    only knows as rabi (potato) would then run with no crop knowledge at all. Its own
+    season, nearest to the declared sowing, is used instead; the season year is the
+    calendar year the crop was sown in (a rabi crop sown from July on is that year's rabi).
+    """
+    if not p.declared_crop or not p.declared_sowing:
+        return None
+    try:
+        from fi_core.knowledge import default_library
+
+        lib = default_library()
+        lgd = p.lgd
+        here = lib.resolve(p.declared_crop, state=lgd.state, district=lgd.district, taluka=lgd.taluka,
+                           season=by_month)
+        if here.readiness_reason != "season_not_in_library":
+            return None
+        own = lib.resolve(p.declared_crop, state=lgd.state, district=lgd.district, taluka=lgd.taluka,
+                          sowing_date=p.declared_sowing)
+    except Exception as exc:  # noqa: BLE001 - knowledge missing must never block a run
+        logger.warning("no crop season for %s (%s): %s", p.parcel_id, p.declared_crop, exc)
+        return None
+    if own.abstain or own.season in (None, by_month, "perennial"):
+        return None
+    sow = p.declared_sowing
+    year = sow.year if own.season != "rabi" or sow.month >= 7 else sow.year - 1
+    return own.season, year
+
+
+def expected_cycle_end(p: Parcel) -> Optional[date]:
+    """Sowing + the longest season (last pick for multi-pick crops) + grace, or None.
+
+    None for a perennial crop, an unknown crop, or no sowing date: those run to the as-of date.
+    """
+    if not p.declared_sowing or not p.declared_crop:
+        return None
+    try:
+        from fi_core.knowledge import resolve
+
+        lgd = p.lgd
+        pack = resolve(p.declared_crop, state=lgd.state, district=lgd.district, taluka=lgd.taluka,
+                       sowing_date=p.declared_sowing)
+    except Exception as exc:  # noqa: BLE001 - knowledge missing must never block a run
+        logger.warning("no crop-cycle length for %s (%s): %s", p.parcel_id, p.declared_crop, exc)
+        return None
+    if pack.abstain or pack.season == "perennial":
+        return None
+    harvest = pack.block("harvest") or {}
+    days = harvest.get("last_pick_das")
+    if not days:
+        season_days = (pack.block("calendar") or {}).get("season_days") or []
+        days = max(season_days) if season_days else None
+    if not days:
+        return None
+    clock = crop_clock_start(p)
+    end = clock + timedelta(days=int(days))
+    latest = harvest.get("latest_month_day")
+    if latest:
+        # The pack's calendar cut-off (Telangana cotton: picking ends 31 Dec). A cut-off
+        # earlier in the calendar than the first pick falls in the next year.
+        earliest = tuple(harvest.get("earliest_month_day") or ())
+        same_year = bool(earliest) and tuple(latest) > earliest
+        end = min(end, date(clock.year if same_year else clock.year + 1, *latest))
+    return end + timedelta(days=HARVEST_GRACE_DAYS)
+
+
+def crop_clock_start(p: Parcel) -> Optional[date]:
+    """The day the crop's clock started: the declared sowing, or for a transplanted crop the
+    declared (transplanting) date less the pack's nursery age. The engine's curves, stages
+    and harvest timing all count from this day."""
+    if not p.declared_sowing:
+        return None
+    if p.sowing_type != "transplanting" or not p.declared_crop:
+        return p.declared_sowing
+    try:
+        from fi_core.knowledge import resolve
+
+        lgd = p.lgd
+        pack = resolve(p.declared_crop, state=lgd.state, district=lgd.district, taluka=lgd.taluka,
+                       sowing_date=p.declared_sowing)
+        age = (pack.block("calendar") or {}).get("transplant_age_days") if not pack.abstain else None
+    except Exception as exc:  # noqa: BLE001 - knowledge missing must never block a run
+        logger.warning("no nursery age for %s (%s): %s", p.parcel_id, p.declared_crop, exc)
+        age = None
+    return p.declared_sowing - timedelta(days=int(age or 0))
 
 
 def raster_stats(data: bytes, product: str) -> dict:
@@ -412,9 +570,12 @@ def store_alerts(store: Storage, parcel_id: str, candidates: list[Alert], slack_
     return new
 
 
-def _stage_on(rec: dict, day: Optional[date]) -> Optional[str]:
-    """The stage recorded for the scene date nearest ``day`` (the record's own stage otherwise)."""
-    return rec.get("stage")
+def _stage_on(rec: dict, day: Optional[date], schedule: Optional[list] = None) -> Optional[str]:
+    """The crop's stage on the scene date ``day``, from the parcel's stage calendar
+    (harvested from the declared or seen harvest on); the record's stage without one."""
+    from farm_monitoring.stage_schedule import stage_on
+
+    return stage_on(schedule, day) or rec.get("stage")
 
 
 # ------------------------------------------------------------------ the updater
@@ -442,6 +603,7 @@ def update_parcels(store: Storage, parcels: Iterable[Parcel], *, as_of: date, se
     # One engine run per place, season and as-of date: a parcel is monitored in the
     # season of its own sowing, up to its own harvest.
     groups: dict[tuple, list[Parcel]] = {}
+    pending: dict[tuple, list[tuple[date, Parcel]]] = {}
     for p in parcels:
         if p.status not in MONITORABLE:
             report.parcels.append(ParcelOutcome(p.parcel_id, skipped=f"status {p.status}"))
@@ -455,7 +617,25 @@ def update_parcels(store: Storage, parcels: Iterable[Parcel], *, as_of: date, se
             continue
         p_season = season_asked or (season_for(p.declared_sowing) if p.declared_sowing else season_for(p_as_of))
         p_year = season_year(p.declared_sowing or p_as_of, p_season)
-        groups.setdefault((_group_key(p), p_season, p_year, p_as_of), []).append(p)
+        if not season_asked:
+            own = crop_season(p, p_season)
+            if own is not None:
+                p_season, p_year = own
+        pending.setdefault((_group_key(p), p_season, p_year), []).append((p_as_of, p))
+
+    # Neighbours whose cycles end within a few days share one engine run (one fetch, and a
+    # village cohort to compare with), as of the latest of those ends; the extra days stay
+    # inside the harvest grace.
+    for (key, p_season, p_year), items in pending.items():
+        items.sort(key=lambda t: t[0])
+        cluster: list[tuple[date, Parcel]] = []
+        for item in items + [None]:
+            if item is not None and (not cluster or (item[0] - cluster[0][0]).days <= SHARED_RUN_DAYS):
+                cluster.append(item)
+                continue
+            if cluster:
+                groups[(key, p_season, p_year, max(d for d, _ in cluster))] = [q for _, q in cluster]
+            cluster = [item] if item is not None else []
 
     if engine_run is None:
         from monitoring_package import ensure_importable
@@ -476,7 +656,8 @@ def update_parcels(store: Storage, parcels: Iterable[Parcel], *, as_of: date, se
         place = _place_inputs(members[0])
         label = place.get("village") or place.get("district") or "unplaced"
         progress(f"[{n}/{len(groups)}] {label}: {len(members)} parcel(s), {g_season} {g_year}, as of {g_as_of}")
-        sowings = [p.declared_sowing for p in members if p.declared_sowing]
+        clock = {p.parcel_id: crop_clock_start(p) for p in members if p.declared_sowing}
+        sowings = list(clock.values())
         window_start = min(sowings) - timedelta(days=PRE_SOWING_DAYS) if sowings else None
         g_forecast = forecast_days if (date.today() - g_as_of).days <= FORECAST_RECENT_DAYS else 0
         out_dir = (out_root or raster_root() / "farm_monitoring") / run_id / f"group_{n}"
@@ -484,9 +665,9 @@ def update_parcels(store: Storage, parcels: Iterable[Parcel], *, as_of: date, se
         crops = sorted({p.declared_crop for p in members if p.declared_crop})
         req = make_request(
             fields=[_engine_field(p) for p in members], year=g_year, as_of=g_as_of, season=g_season,
-            out_dir=out_dir, window_start=window_start, detail=True, adapt_to_field=True,
+            out_dir=out_dir, window_start=window_start, detail=True, adapt_to_field=True, impute=True,
             cache_root=cache_root, district_yields=_district_rows(place, crops),
-            sowing_records={p.parcel_id: p.declared_sowing for p in members if p.declared_sowing},
+            sowing_records=clock,
             name=f"Farm Monitoring {label}", village_normal=village_normal,
             lineage={"run_id": run_id, "village": place.get("village"), "knowledge_zone_source": zone_source,
                      "sowing_types": {p.parcel_id: p.sowing_type for p in members if p.sowing_type}},
@@ -511,6 +692,9 @@ def update_parcels(store: Storage, parcels: Iterable[Parcel], *, as_of: date, se
             state = store.states.put(state_from_record(p, rec, season=g_season, year=g_year, as_of=g_as_of,
                                                        run_id=run_id, document=document))
             archived = 0
+            from farm_monitoring.stage_schedule import safe_stage_schedule
+
+            schedule = safe_stage_schedule(p, state)
             for item in products:
                 cog = out_dir / item["cog"] if item.get("cog") else None
                 if cog is None or not cog.is_file():
@@ -535,9 +719,12 @@ def update_parcels(store: Storage, parcels: Iterable[Parcel], *, as_of: date, se
                                season=g_season, year=g_year, sensor=item.get("sensor"),
                                clear_fraction=item.get("clear_fraction"), crop=p.declared_crop or rec.get("crop"),
                                bounds=stats.pop("bounds", None),
-                               stage=_stage_on(rec, day), source_run=run_id,
+                               stage=_stage_on(rec, day, schedule), source_run=run_id,
                                meta={"note": item.get("note") or "", "as_of": g_as_of.isoformat(),
-                                     "legend": item.get("legend"), "stats": stats})
+                                     "legend": item.get("legend"), "stats": stats,
+                                     **({"imputed": True, "quality": (item.get("quality") or {}).get(p.parcel_id)}
+                                        if item.get("imputed") and (item.get("quality") or {}).get(p.parcel_id)
+                                        else {})})
                 archived += 1
             candidates = (alerts_from_risk(p.parcel_id, risk_by_field.get(p.parcel_id) or [])
                           + weather_alerts_from_forecast(p.parcel_id, document.get("forecast"), g_season, state.stage))

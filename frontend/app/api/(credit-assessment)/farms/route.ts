@@ -6,7 +6,7 @@ import {
   buildFarmInfoDocument,
   normalizeJourneyFarms,
 } from '../../../lib/farmInfoSchema';
-import { ownerFields, ownerFilter } from '../../../lib/ownerScope';
+import { ownerFields, ownerFilter, scopeOf } from '../../../lib/ownerScope';
 import { lookupDistrictName, lookupStateName } from '../../../lib/india_lgd_data';
 
 const TARGET_DB = process.env.MONGODB_DATABASE || process.env.MONGODB_DB || 'agristack';
@@ -60,15 +60,17 @@ function farmIdsFrom(farms: unknown): string[] {
     .filter((id): id is string => !!id);
 }
 
-async function upsertFarmInfo(db: Db, doc: Record<string, unknown>): Promise<void> {
+async function upsertFarmInfo(db: Db, doc: Record<string, unknown>, keepOwner = false): Promise<void> {
   const farmerId = String(doc.farmer_id || '');
   if (!farmerId) return;
-  const { created_at: _c, ...rest } = doc;
+  const { created_at: _c, created_by, user_id, org_id, ...rest } = doc;
+  const owner = { created_by, user_id, org_id: org_id ?? null };
+  // keepOwner (Super Admin editing a client's farmer): ownership is written only on insert.
   await db.collection(FARM_INFO_COLLECTION).updateOne(
     { farmer_id: farmerId },
     {
-      $set: { ...rest, updated_at: doc.updated_at || new Date() },
-      $setOnInsert: { created_at: doc.updated_at || new Date() },
+      $set: { ...rest, ...(keepOwner ? {} : owner), updated_at: doc.updated_at || new Date() },
+      $setOnInsert: { created_at: doc.updated_at || new Date(), ...(keepOwner ? owner : {}) },
     },
     { upsert: true }
   );
@@ -146,7 +148,9 @@ export async function POST(req: NextRequest) {
     if (filter) {
       const existing = await col.findOne(filter);
       if (existing) {
-        await col.updateOne({ _id: existing._id }, { $set: fields });
+        // Super Admin editing a client's farmer keeps the client as owner.
+        const { created_by: _c, user_id: _u, org_id: _o, ...noOwner } = fields as Record<string, unknown>;
+        await col.updateOne({ _id: existing._id }, { $set: scopeOf(jwtPayload) === 'all' ? noOwner : fields });
         docId = existing._id.toString();
         upserted = false;
         updated = true;
@@ -206,7 +210,11 @@ export async function POST(req: NextRequest) {
       user_id: ownership.user_id,
       now,
     });
-    await upsertFarmInfo(db, farmInfo as unknown as Record<string, unknown>);
+    await upsertFarmInfo(
+      db,
+      { ...(farmInfo as unknown as Record<string, unknown>), org_id: ownership.org_id ?? null },
+      scopeOf(jwtPayload) === 'all'
+    );
 
     return NextResponse.json({
       success: true,

@@ -25,6 +25,8 @@ from typing import Any, Callable, Dict, Optional
 
 from fi_platform.storage import Conflict, Lgd, Parcel, Storage, normalize_geometry
 
+from farm_monitoring.registry.farm_code import next_farm_code
+
 from utils.parcel_viability import MARGINAL, NOT_VIABLE, assess_parcel_viability
 from config import PipelineConfig
 from data_acquisition.footprint import reduction_footprint
@@ -46,6 +48,7 @@ class RegistrationError(ValueError):
 class RegistrationRequest:
     tenant: str = "default"
     external_ref: Optional[str] = None
+    farmer_name: Optional[str] = None
     geometry: Optional[Dict[str, Any]] = None
     pin: Optional[Dict[str, float]] = None            # {"lat": .., "lon": ..}
     area_ha: Optional[float] = None                   # registered / declared area
@@ -55,6 +58,8 @@ class RegistrationRequest:
     sowing_type: Optional[str] = None                 # direct_sowing | transplanting | ratoon
     lgd: Dict[str, Any] = field(default_factory=dict)
     source: str = "farmer"
+    org_id: Optional[str] = None                      # client organisation of the registering login
+    registered_by: Optional[str] = None               # the console login that registered it
 
 
 @dataclass
@@ -67,6 +72,8 @@ class RegistrationResult:
         return {
             "parcel_id": p.parcel_id,
             "external_ref": p.external_ref,
+            "farm_code": p.farm_code,
+            "farmer_name": p.farmer_name,
             "created": self.created,
             "status": p.status,
             "boundary_confirmed": p.boundary_confirmed,
@@ -192,6 +199,9 @@ def register_parcel(req: RegistrationRequest, store: Storage, *,
     # Idempotency on (tenant, external_ref).
     if req.external_ref:
         old = store.parcels.by_external_ref(req.tenant, req.external_ref)
+        if old is not None and old.org_id != req.org_id:
+            # Never hand one organisation's parcel to another: the name is simply taken.
+            raise Conflict(f"external_ref {req.external_ref!r} is already in use")
         if old is not None:
             same = (pin_only and old.verdicts.get("request", {}).get("pin") == [lon, lat]) or \
                    (not pin_only and old.verdicts.get("request", {}).get("geometry") == _canonical(geometry))
@@ -221,16 +231,29 @@ def register_parcel(req: RegistrationRequest, store: Storage, *,
                         source="delineation_suggested", boundary_confirmed=False,
                         declared_crop=req.declared_crop, declared_sowing=req.declared_sowing,
                         declared_harvest=req.declared_harvest, sowing_type=req.sowing_type,
-                        status="pending_boundary", verdicts=verdicts)
+                        status="pending_boundary", verdicts=verdicts,
+                        org_id=req.org_id, registered_by=req.registered_by)
     else:
         parcel = Parcel(tenant=req.tenant, external_ref=req.external_ref, geometry=geometry,
                         area_ha=req.area_ha, lgd=lgd, source=req.source, boundary_confirmed=True,
                         declared_crop=req.declared_crop, declared_sowing=req.declared_sowing,
                         declared_harvest=req.declared_harvest, sowing_type=req.sowing_type,
-                        verdicts=verdicts)
+                        verdicts=verdicts, org_id=req.org_id, registered_by=req.registered_by)
 
+    farmer = (req.farmer_name or "").strip() or None
+    parcel = parcel.model_copy(update={"farm_code": next_farm_code(store, req.tenant, lgd.state),
+                                       "farmer_name": farmer})
     parcel = _assess(parcel, land_cover)
     return RegistrationResult(store.parcels.put(parcel), created=True)
+
+
+def set_farmer_name(parcel_id: str, store: Storage, farmer_name: Optional[str]) -> Parcel:
+    """Record (or clear, with None / blank) the farmer's name on a parcel."""
+    parcel = store.parcels.get(parcel_id)
+    if parcel is None:
+        raise KeyError(parcel_id)
+    name = (farmer_name or "").strip() or None
+    return store.parcels.put(parcel.model_copy(update={"farmer_name": name}))
 
 
 def confirm_boundary(parcel_id: str, store: Storage, *, geometry: Optional[Dict[str, Any]] = None,

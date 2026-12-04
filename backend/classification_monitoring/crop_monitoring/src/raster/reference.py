@@ -204,6 +204,15 @@ def crop_check(
         "decisive_after_das": int(decisive),
         "fits": _fit_rows(fits),
     }
+    # The onset of the alternative's decline must have been seen: a shorter crop whose fitted sowing
+    # slides late can match a long crop's rise and plateau, and only its senescence tells
+    # them apart (cotton checked to 120 DAS vs groundnut sown 18 days later than declared).
+    alt_c = curves[alt_name]
+    alt_turn = alt.sowing + timedelta(days=int((alt_c.t_fall - 1.0 / max(alt_c.k_fall, 1e-3)) * alt.stretch))
+    if out["checked"] and alt_turn > as_of:
+        out["checked"] = False
+        out["reason"] = (f"{alt_name}'s decline (around {alt_turn.isoformat()}) falls after the checked "
+                         f"period; {claimed} and {alt_name} cannot be told apart yet")
     # Better by a ratio AND by more than the noise floor of a smoothed 10 m curve.
     out["disagrees"] = bool(out["checked"] and alt.rmse < margin * mine.rmse
                             and (mine.rmse - alt.rmse) > MIN_RMSE_GAIN)
@@ -211,7 +220,7 @@ def crop_check(
     # curves; report every crop that fits about as well as the best, not one name.
     out["candidates"] = [k for k, f in sorted(fits.items(), key=lambda kv: kv[1].rmse)
                          if f.rmse <= alt.rmse * 1.35 and k != claimed]
-    if not out["checked"]:
+    if not out["checked"] and "reason" not in out:
         out["reason"] = f"too early to separate {claimed} from {alt_name} ({elapsed} < {int(decisive)} days)"
     return out
 

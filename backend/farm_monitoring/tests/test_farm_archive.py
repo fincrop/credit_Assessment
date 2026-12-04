@@ -95,7 +95,10 @@ def test_storage_status_never_leaks_secrets(monkeypatch):
 
 
 def test_migration_file_matches_the_schema():
-    sql = (Path(__file__).resolve().parents[1] / "supabase" / "migrations" / "0001_farm_monitoring.sql").read_text(
-        encoding="utf-8")
-    body = "\n".join(line for line in sql.splitlines() if not line.startswith("--")).strip()
-    assert body == SCHEMA_SQL.strip()
+    """The migration files, in order, are exactly the schema the API creates on first use."""
+    folder = Path(__file__).resolve().parents[1] / "supabase" / "migrations"
+    bodies = []
+    for f in sorted(folder.glob("*.sql")):
+        sql = f.read_text(encoding="utf-8")
+        bodies.append("\n".join(line for line in sql.splitlines() if not line.startswith("--")).strip())
+    assert "\n\n".join(bodies) == SCHEMA_SQL.strip()

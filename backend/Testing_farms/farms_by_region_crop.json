@@ -1,0 +1,5870 @@
+{
+  "generated_at": "2026-11-30T12:50:36.630090+00:00",
+  "source": {
+    "cluster": "cluster0.et4eg.gcp.mongodb.net",
+    "db": "test",
+    "collection": "farms_info"
+  },
+  "rules": {
+    "group_by": [
+      "country",
+      "state",
+      "crop"
+    ],
+    "per_group": 4,
+    "filters": {
+      "crop": null,
+      "country": null,
+      "state": null
+    },
+    "notes": [
+      "One record per farm (same farmNameKey under several accounts counted once).",
+      "Complete records (boundary, area, sowing date, analysis ready) picked first, newest first, spread across cities.",
+      "State spellings standardised; a farm whose state disagrees with most farms of its city takes the city's state (original in state_as_stored)."
+    ]
+  },
+  "totals": {
+    "groups": 35,
+    "farms": 83,
+    "records_scanned": 2450,
+    "states_corrected": 50
+  },
+  "summary": [
+    {
+      "country": "Egypt",
+      "state": "Beheira Governorate",
+      "crop": "Potato",
+      "records": 1,
+      "distinct_farms": 1,
+      "selected": 1
+    },
+    {
+      "country": "Egypt",
+      "state": "Giza Governorate",
+      "crop": "Potato",
+      "records": 15,
+      "distinct_farms": 8,
+      "selected": 4
+    },
+    {
+      "country": "India",
+      "state": "Bihar",
+      "crop": "Soybean",
+      "records": 1,
+      "distinct_farms": 1,
+      "selected": 1
+    },
+    {
+      "country": "India",
+      "state": "Delhi",
+      "crop": "Cotton",
+      "records": 2,
+      "distinct_farms": 1,
+      "selected": 1
+    },
+    {
+      "country": "India",
+      "state": "Gujarat",
+      "crop": "Groundnut",
+      "records": 36,
+      "distinct_farms": 22,
+      "selected": 4
+    },
+    {
+      "country": "India",
+      "state": "Gujarat",
+      "crop": "Potato",
+      "records": 1,
+      "distinct_farms": 1,
+      "selected": 1
+    },
+    {
+      "country": "India",
+      "state": "Gujarat",
+      "crop": "Sanghar_White_Onion",
+      "records": 133,
+      "distinct_farms": 101,
+      "selected": 4
+    },
+    {
+      "country": "India",
+      "state": "Gujarat",
+      "crop": "White_Onion",
+      "records": 3,
+      "distinct_farms": 3,
+      "selected": 3
+    },
+    {
+      "country": "India",
+      "state": "Haryana",
+      "crop": "Gram",
+      "records": 1,
+      "distinct_farms": 1,
+      "selected": 1
+    },
+    {
+      "country": "India",
+      "state": "Haryana",
+      "crop": "Potato",
+      "records": 4,
+      "distinct_farms": 4,
+      "selected": 4
+    },
+    {
+      "country": "India",
+      "state": "Haryana",
+      "crop": "Wheat",
+      "records": 2,
+      "distinct_farms": 2,
+      "selected": 2
+    },
+    {
+      "country": "India",
+      "state": "Maharashtra",
+      "crop": "Banana",
+      "records": 30,
+      "distinct_farms": 15,
+      "selected": 4
+    },
+    {
+      "country": "India",
+      "state": "Maharashtra",
+      "crop": "Cotton",
+      "records": 2,
+      "distinct_farms": 2,
+      "selected": 2
+    },
+    {
+      "country": "India",
+      "state": "Maharashtra",
+      "crop": "Gram",
+      "records": 6,
+      "distinct_farms": 6,
+      "selected": 4
+    },
+    {
+      "country": "India",
+      "state": "Maharashtra",
+      "crop": "Maize",
+      "records": 3,
+      "distinct_farms": 3,
+      "selected": 3
+    },
+    {
+      "country": "India",
+      "state": "Maharashtra",
+      "crop": "Mustard",
+      "records": 1,
+      "distinct_farms": 1,
+      "selected": 1
+    },
+    {
+      "country": "India",
+      "state": "Maharashtra",
+      "crop": "Onion",
+      "records": 2,
+      "distinct_farms": 1,
+      "selected": 1
+    },
+    {
+      "country": "India",
+      "state": "Maharashtra",
+      "crop": "Potato",
+      "records": 1,
+      "distinct_farms": 1,
+      "selected": 1
+    },
+    {
+      "country": "India",
+      "state": "Maharashtra",
+      "crop": "Rice",
+      "records": 2,
+      "distinct_farms": 2,
+      "selected": 2
+    },
+    {
+      "country": "India",
+      "state": "Maharashtra",
+      "crop": "Soybean",
+      "records": 2,
+      "distinct_farms": 1,
+      "selected": 1
+    },
+    {
+      "country": "India",
+      "state": "Maharashtra",
+      "crop": "Sugarcane",
+      "records": 7,
+      "distinct_farms": 4,
+      "selected": 4
+    },
+    {
+      "country": "India",
+      "state": "Maharashtra",
+      "crop": "Wheat",
+      "records": 5,
+      "distinct_farms": 5,
+      "selected": 4
+    },
+    {
+      "country": "India",
+      "state": "Maharashtra",
+      "crop": "White_Onion",
+      "records": 3,
+      "distinct_farms": 3,
+      "selected": 3
+    },
+    {
+      "country": "India",
+      "state": "Punjab",
+      "crop": "Rice",
+      "records": 15,
+      "distinct_farms": 5,
+      "selected": 4
+    },
+    {
+      "country": "India",
+      "state": "Rajasthan",
+      "crop": "Wheat",
+      "records": 1,
+      "distinct_farms": 1,
+      "selected": 1
+    },
+    {
+      "country": "India",
+      "state": "Tamil Nadu",
+      "crop": "Banana",
+      "records": 1,
+      "distinct_farms": 1,
+      "selected": 1
+    },
+    {
+      "country": "India",
+      "state": "Tamil Nadu",
+      "crop": "Groundnut",
+      "records": 1,
+      "distinct_farms": 1,
+      "selected": 1
+    },
+    {
+      "country": "India",
+      "state": "Tamil Nadu",
+      "crop": "Sugarcane",
+      "records": 1,
+      "distinct_farms": 1,
+      "selected": 1
+    },
+    {
+      "country": "India",
+      "state": "Telangana",
+      "crop": "Banana",
+      "records": 1,
+      "distinct_farms": 1,
+      "selected": 1
+    },
+    {
+      "country": "India",
+      "state": "Telangana",
+      "crop": "Cotton",
+      "records": 462,
+      "distinct_farms": 231,
+      "selected": 4
+    },
+    {
+      "country": "India",
+      "state": "Telangana",
+      "crop": "Maize",
+      "records": 178,
+      "distinct_farms": 89,
+      "selected": 4
+    },
+    {
+      "country": "India",
+      "state": "Telangana",
+      "crop": "Rice",
+      "records": 1430,
+      "distinct_farms": 715,
+      "selected": 4
+    },
+    {
+      "country": "India",
+      "state": "Telangana",
+      "crop": "Wheat",
+      "records": 1,
+      "distinct_farms": 1,
+      "selected": 1
+    },
+    {
+      "country": "India",
+      "state": "Uttar Pradesh",
+      "crop": "Rice",
+      "records": 95,
+      "distinct_farms": 45,
+      "selected": 4
+    },
+    {
+      "country": "Sri Lanka",
+      "state": "Maharashtra",
+      "crop": "Sugarcane",
+      "records": 1,
+      "distinct_farms": 1,
+      "selected": 1
+    }
+  ],
+  "groups": [
+    {
+      "country": "Egypt",
+      "state": "Beheira Governorate",
+      "crop": "Potato",
+      "farms": [
+        {
+          "_id": "6ae9915752f28cf9cc4e8be2",
+          "mobile": "9700000097",
+          "farm_name": "farm_10_EL_A_3_half",
+          "area": "34.29",
+          "city": "NA",
+          "co-ordinates": [
+            {
+              "latitude": 30.1696358,
+              "longitude": 30.3371425
+            },
+            {
+              "latitude": 30.1692679,
+              "longitude": 30.3371873
+            },
+            {
+              "latitude": 30.168691,
+              "longitude": 30.3372817
+            },
+            {
+              "latitude": 30.1681888,
+              "longitude": 30.3375353
+            },
+            {
+              "latitude": 30.1677462,
+              "longitude": 30.337963
+            },
+            {
+              "latitude": 30.1674479,
+              "longitude": 30.3383608
+            },
+            {
+              "latitude": 30.167234,
+              "longitude": 30.3388382
+            },
+            {
+              "latitude": 30.1671197,
+              "longitude": 30.3392509
+            },
+            {
+              "latitude": 30.16705,
+              "longitude": 30.3395741
+            },
+            {
+              "latitude": 30.1670003,
+              "longitude": 30.3400416
+            },
+            {
+              "latitude": 30.1670252,
+              "longitude": 30.3404991
+            },
+            {
+              "latitude": 30.16706,
+              "longitude": 30.3408571
+            },
+            {
+              "latitude": 30.1671396,
+              "longitude": 30.3413096
+            },
+            {
+              "latitude": 30.1673932,
+              "longitude": 30.3418765
+            },
+            {
+              "latitude": 30.1676368,
+              "longitude": 30.3423041
+            },
+            {
+              "latitude": 30.167965,
+              "longitude": 30.3426224
+            },
+            {
+              "latitude": 30.1682534,
+              "longitude": 30.3428312
+            },
+            {
+              "latitude": 30.1686363,
+              "longitude": 30.34306
+            },
+            {
+              "latitude": 30.169054,
+              "longitude": 30.3431743
+            },
+            {
+              "latitude": 30.1696821,
+              "longitude": 30.3432153
+            },
+            {
+              "latitude": 30.1696358,
+              "longitude": 30.3371425
+            }
+          ],
+          "country": "Egypt",
+          "crop": "Potato",
+          "cropEdit": "User",
+          "sowing_date": "2026-03-20",
+          "state": "Beheira Governorate",
+          "date": "2026-05-07T06:21:34.978000",
+          "updated_at": "2026-11-03T07:46:05.263000",
+          "created_at": "2026-11-03T07:46:05.263000",
+          "legacyMobile": "101236547890",
+          "farmNameKey": "farm_10_el_a_3_half",
+          "orgId": "6ae5694128284f70bd24a812",
+          "createdBy": "6ae5694128284f70bd24a811",
+          "fieldExecId": "6ae5694128284f70bd24a811",
+          "managerId": "6ae5694128284f70bd24a810",
+          "farmerPhoneE164": null,
+          "legacyId": "6ae9913d988e89d2693d7993",
+          "attachedAt": "2026-11-03T07:46:31.560000",
+          "source": "attached"
+        }
+      ]
+    },
+    {
+      "country": "Egypt",
+      "state": "Giza Governorate",
+      "crop": "Potato",
+      "farms": [
+        {
+          "_id": "6ae444c1e52189051795133c",
+          "mobile": "9777777777",
+          "farm_name": "farm_07_EL_A_3",
+          "area": "75.45",
+          "city": "6th of October City",
+          "co-ordinates": [
+            {
+              "latitude": 30.17210291823318,
+              "longitude": 30.318978464062155
+            },
+            {
+              "latitude": 30.172646296453735,
+              "longitude": 30.320125538072773
+            },
+            {
+              "latitude": 30.172632712034854,
+              "longitude": 30.321602592278992
+            },
+            {
+              "latitude": 30.17211650272506,
+              "longitude": 30.323126786511608
+            },
+            {
+              "latitude": 30.170798798281368,
+              "longitude": 30.324163867124753
+            },
+            {
+              "latitude": 30.168788246215215,
+              "longitude": 30.324226720494806
+            },
+            {
+              "latitude": 30.167552008028963,
+              "longitude": 30.32307964648419
+            },
+            {
+              "latitude": 30.16700860172371,
+              "longitude": 30.3214140321669
+            },
+            {
+              "latitude": 30.167307475562097,
+              "longitude": 30.319622711108707
+            },
+            {
+              "latitude": 30.168258431747944,
+              "longitude": 30.318365643699536
+            },
+            {
+              "latitude": 30.16965767916868,
+              "longitude": 30.31778425002298
+            },
+            {
+              "latitude": 30.171233506849603,
+              "longitude": 30.31806709018997
+            },
+            {
+              "latitude": 30.17210291823318,
+              "longitude": 30.318978464062155
+            }
+          ],
+          "country": "Egypt",
+          "crop": "Potato",
+          "cropEdit": "User",
+          "date": "2025-11-15T12:12:41.971000",
+          "sowing_date": "2025-10-15",
+          "state": "Giza Governorate",
+          "updated_at": "2026-09-22T05:12:01.576000",
+          "created_at": "2026-09-22T05:12:01.576000",
+          "legacyMobile": "101236547890",
+          "farmNameKey": "farm_07_el_a_3",
+          "orgId": "6ae442bf6739366173f07ca9",
+          "createdBy": "6ae442bf6739366173f07ca8",
+          "fieldExecId": "6ae442bf6739366173f07ca8",
+          "managerId": "6ae442bf6739366173f07ca7",
+          "farmerPhoneE164": null,
+          "legacyId": "6ab20e213bb8ad0bfb0aa880",
+          "attachedAt": "2026-10-30T07:18:25.629000",
+          "source": "attached"
+        },
+        {
+          "_id": "6ae444c1e52189051795133e",
+          "mobile": "9777777777",
+          "farm_name": "farm_19",
+          "area": "64.11",
+          "city": "Sheikh Zayed City",
+          "co-ordinates": [
+            {
+              "latitude": 30.15516129242448,
+              "longitude": 30.384726509606082
+            },
+            {
+              "latitude": 30.154419070094434,
+              "longitude": 30.386300218261283
+            },
+            {
+              "latitude": 30.153429431632574,
+              "longitude": 30.387587798069774
+            },
+            {
+              "latitude": 30.152316076493108,
+              "longitude": 30.387373201435196
+            },
+            {
+              "latitude": 30.15052231122317,
+              "longitude": 30.38672941153044
+            },
+            {
+              "latitude": 30.15015118330085,
+              "longitude": 30.38558489614536
+            },
+            {
+              "latitude": 30.149780053983093,
+              "longitude": 30.384154251913543
+            },
+            {
+              "latitude": 30.149965618816523,
+              "longitude": 30.383009736528436
+            },
+            {
+              "latitude": 30.150769729061423,
+              "longitude": 30.382222882201347
+            },
+            {
+              "latitude": 30.15182124795274,
+              "longitude": 30.38157909229659
+            },
+            {
+              "latitude": 30.153058314648604,
+              "longitude": 30.381507560085424
+            },
+            {
+              "latitude": 30.15373869471874,
+              "longitude": 30.381865221143357
+            },
+            {
+              "latitude": 30.154790181957253,
+              "longitude": 30.383009736528436
+            },
+            {
+              "latitude": 30.15516129242448,
+              "longitude": 30.384726509606082
+            }
+          ],
+          "country": "Egypt",
+          "crop": "Potato",
+          "cropEdit": "Model",
+          "date": "2025-10-28T07:38:56.666000",
+          "sowing_date": "2025-10-01",
+          "state": "Giza Governorate",
+          "updated_at": "2026-09-22T05:12:01.613000",
+          "created_at": "2026-09-22T05:12:01.613000",
+          "legacyMobile": "101236547890",
+          "farmNameKey": "farm_19",
+          "orgId": "6ae442bf6739366173f07ca9",
+          "createdBy": "6ae442bf6739366173f07ca8",
+          "fieldExecId": "6ae442bf6739366173f07ca8",
+          "managerId": "6ae442bf6739366173f07ca7",
+          "farmerPhoneE164": null,
+          "legacyId": "6ab20e213bb8ad0bfb0aa882",
+          "attachedAt": "2026-10-30T07:18:25.629000",
+          "source": "attached"
+        },
+        {
+          "_id": "6ae444c1e521890517951339",
+          "farm_name": "farm_02_EL_A_3",
+          "mobile": "9777777777",
+          "area": "73.16",
+          "city": "6th of October City",
+          "co-ordinates": [
+            {
+              "latitude": 30.17692510210223,
+              "longitude": 30.318480722010264
+            },
+            {
+              "latitude": 30.177749653172356,
+              "longitude": 30.31937731147042
+            },
+            {
+              "latitude": 30.17812894434809,
+              "longitude": 30.320693581104138
+            },
+            {
+              "latitude": 30.178079471668696,
+              "longitude": 30.322238767195472
+            },
+            {
+              "latitude": 30.177320887477364,
+              "longitude": 30.323555036829276
+            },
+            {
+              "latitude": 30.176166509023687,
+              "longitude": 30.324279938947114
+            },
+            {
+              "latitude": 30.174517373487433,
+              "longitude": 30.324279938947114
+            },
+            {
+              "latitude": 30.17323102861016,
+              "longitude": 30.323287967629
+            },
+            {
+              "latitude": 30.172538374414273,
+              "longitude": 30.321532941450215
+            },
+            {
+              "latitude": 30.173016636164874,
+              "longitude": 30.319491769699823
+            },
+            {
+              "latitude": 30.174105085290947,
+              "longitude": 30.3181373473233
+            },
+            {
+              "latitude": 30.17567177126068,
+              "longitude": 30.3179275072371
+            },
+            {
+              "latitude": 30.17692510210223,
+              "longitude": 30.318480722010264
+            }
+          ],
+          "country": "Egypt",
+          "crop": "Potato",
+          "cropEdit": "User",
+          "date": "2025-11-15T12:01:38.025000",
+          "sowing_date": "2025-10-15",
+          "state": "Giza Governorate",
+          "updated_at": "2026-09-22T05:12:01.500000",
+          "created_at": "2026-09-22T05:12:01.500000",
+          "legacyMobile": "101236547890",
+          "farmNameKey": "farm_02_el_a_3",
+          "orgId": "6ae442bf6739366173f07ca9",
+          "createdBy": "6ae442bf6739366173f07ca8",
+          "fieldExecId": "6ae442bf6739366173f07ca8",
+          "managerId": "6ae442bf6739366173f07ca7",
+          "farmerPhoneE164": null,
+          "legacyId": "6ab20e213bb8ad0bfb0aa87d",
+          "attachedAt": "2026-10-30T07:18:25.629000",
+          "source": "attached"
+        },
+        {
+          "_id": "6ae444c1e521890517951340",
+          "farm_name": "farm_25",
+          "mobile": "9777777777",
+          "area": "67.38",
+          "city": "Sheikh Zayed City",
+          "co-ordinates": [
+            {
+              "latitude": 30.160572462362097,
+              "longitude": 30.39132343575983
+            },
+            {
+              "latitude": 30.160163830328017,
+              "longitude": 30.392741275395338
+            },
+            {
+              "latitude": 30.159499799660594,
+              "longitude": 30.393568348514492
+            },
+            {
+              "latitude": 30.158682525008174,
+              "longitude": 30.393804655120675
+            },
+            {
+              "latitude": 30.157303358671584,
+              "longitude": 30.393804655120675
+            },
+            {
+              "latitude": 30.15638390373138,
+              "longitude": 30.393391118560288
+            },
+            {
+              "latitude": 30.15551552175016,
+              "longitude": 30.39209143222874
+            },
+            {
+              "latitude": 30.15541335866122,
+              "longitude": 30.391087129153618
+            },
+            {
+              "latitude": 30.15566876618476,
+              "longitude": 30.39002374942828
+            },
+            {
+              "latitude": 30.156077416846543,
+              "longitude": 30.388842216398984
+            },
+            {
+              "latitude": 30.15694579388068,
+              "longitude": 30.387778836671913
+            },
+            {
+              "latitude": 30.157814163267474,
+              "longitude": 30.38766068336963
+            },
+            {
+              "latitude": 30.159244402059286,
+              "longitude": 30.38783791332392
+            },
+            {
+              "latitude": 30.159959513676213,
+              "longitude": 30.388605909792773
+            },
+            {
+              "latitude": 30.160521383450728,
+              "longitude": 30.389905596124322
+            },
+            {
+              "latitude": 30.160572462362097,
+              "longitude": 30.39132343575983
+            }
+          ],
+          "country": "Egypt",
+          "crop": "Potato",
+          "cropEdit": "Model",
+          "date": "2025-10-28T07:33:32.885000",
+          "sowing_date": "2025-10-01",
+          "state": "Giza Governorate",
+          "updated_at": "2026-09-22T05:12:01.650000",
+          "created_at": "2026-09-22T05:12:01.650000",
+          "legacyMobile": "101236547890",
+          "farmNameKey": "farm_25",
+          "orgId": "6ae442bf6739366173f07ca9",
+          "createdBy": "6ae442bf6739366173f07ca8",
+          "fieldExecId": "6ae442bf6739366173f07ca8",
+          "managerId": "6ae442bf6739366173f07ca7",
+          "farmerPhoneE164": null,
+          "legacyId": "6ab20e213bb8ad0bfb0aa884",
+          "attachedAt": "2026-10-30T07:18:25.629000",
+          "source": "attached"
+        }
+      ]
+    },
+    {
+      "country": "India",
+      "state": "Bihar",
+      "crop": "Soybean",
+      "farms": [
+        {
+          "_id": "6ae1822b7f5f7d4d8da1c516",
+          "farm_name": "Test_by_lalchand_2",
+          "farmNameKey": "test_by_lalchand_2",
+          "co-ordinates": [
+            {
+              "latitude": 24.394000343129193,
+              "longitude": 84.51057488934049
+            },
+            {
+              "latitude": 24.39408223372115,
+              "longitude": 84.51407351165574
+            },
+            {
+              "latitude": 24.390985243489297,
+              "longitude": 84.51408986035773
+            },
+            {
+              "latitude": 24.390933130023924,
+              "longitude": 84.51049314582696
+            },
+            {
+              "latitude": 24.394000343129193,
+              "longitude": 84.51057488934049
+            }
+          ],
+          "area": 30.487437,
+          "sowing_date": "2026-11-28",
+          "harvest_date": null,
+          "crop": "Soybean",
+          "cropEdit": "User",
+          "farmerName": "Mayur Dongre",
+          "farmerMobile": "8625920133",
+          "farmerPhoneE164": "+918625920133",
+          "sowing_type": "Transplanting",
+          "seed_variety": null,
+          "mobile": "8625920133",
+          "country": "India",
+          "state": "Bihar",
+          "city": "Imamganj",
+          "orgId": "6acbcc34ba9ce4d1f3fa32fa",
+          "createdBy": "6acbcc34ba9ce4d1f3fa32f9",
+          "createdByRole": "ceo",
+          "fieldExecId": null,
+          "managerId": null,
+          "date": "2026-10-28T05:03:37.581000",
+          "createdAt": "2026-10-28T05:03:37.581000",
+          "analysis": {
+            "stage": "analyzing",
+            "startedAt": "2026-10-28T05:03:37.581000",
+            "updatedAt": "2026-10-28T05:03:39.340000",
+            "attempts": 0,
+            "error": null
+          }
+        }
+      ]
+    },
+    {
+      "country": "India",
+      "state": "Delhi",
+      "crop": "Cotton",
+      "farms": [
+        {
+          "_id": "6ae1e5104da05532a7444a72",
+          "farm_name": "Arjun_Cotton_corrected",
+          "mobile": "7976269151",
+          "area": "0.99",
+          "city": "Pusa",
+          "co-ordinates": [
+            {
+              "latitude": 28.637234718715007,
+              "longitude": 77.15394597078273
+            },
+            {
+              "latitude": 28.63745624566637,
+              "longitude": 77.15440112417645
+            },
+            {
+              "latitude": 28.63677350536345,
+              "longitude": 77.15479421119659
+            },
+            {
+              "latitude": 28.63659192474765,
+              "longitude": 77.1543845731436
+            },
+            {
+              "latitude": 28.637234718715007,
+              "longitude": 77.15394597078273
+            }
+          ],
+          "country": "India",
+          "state": "Delhi",
+          "crop": "Cotton",
+          "cropEdit": "User",
+          "date": "2026-08-08T11:12:16.292000",
+          "sowing_date": "2026-06-02",
+          "farmerMobile": "9125749092",
+          "farmNameKey": "arjun_cotton_corrected",
+          "orgId": "6ae1c7b98b820088bb40741f",
+          "createdBy": "6ae1c7b98b820088bb40741e",
+          "fieldExecId": null,
+          "managerId": null,
+          "farmerPhoneE164": "+919125749092",
+          "legacyId": "6a770f10baac2f00025a3d69",
+          "attachedAt": "2026-10-28T12:05:36.672000",
+          "source": "attached",
+          "analysis": {
+            "error": null,
+            "stage": "ready",
+            "updatedAt": "2026-11-30T06:24:07.400000"
+          },
+          "sowing_type": "DS",
+          "harvest_date": "2026-11-29",
+          "harvest_date_updated_at": "2026-11-29T05:19:05.884000"
+        }
+      ]
+    },
+    {
+      "country": "India",
+      "state": "Gujarat",
+      "crop": "Groundnut",
+      "farms": [
+        {
+          "_id": "6ae1e54ff6dfcda965344d6c",
+          "farm_name": "GN-Kana_Raj_Z3",
+          "mobile": "7284830164",
+          "area": "6.344637975417178",
+          "sowing_date": "2026-07-04",
+          "sowing_type": "DS",
+          "crop": "Groundnut",
+          "cropEdit": "User",
+          "co-ordinates": [
+            {
+              "latitude": 21.053412407543334,
+              "longitude": 71.41812028667172
+            },
+            {
+              "latitude": 21.0533573379982,
+              "longitude": 71.418243763366
+            },
+            {
+              "latitude": 21.053377363289695,
+              "longitude": 71.4183994513718
+            },
+            {
+              "latitude": 21.0539163763736,
+              "longitude": 71.42043313903855
+            },
+            {
+              "latitude": 21.054742414308734,
+              "longitude": 71.42014860578655
+            },
+            {
+              "latitude": 21.054245123333352,
+              "longitude": 71.41775423162797
+            },
+            {
+              "latitude": 21.053412407543334,
+              "longitude": 71.41812028667172
+            }
+          ],
+          "city": "Rajula",
+          "state": "Gujarat",
+          "country": "India",
+          "date": "2026-07-06T16:58:27.728000",
+          "farmerMobile": "7284830164",
+          "farmerName": "Kanabhai",
+          "farmNameKey": "gn-kana_raj_z3",
+          "orgId": "6ae1c69f8b820088bb407416",
+          "createdBy": "6ae1c69f8b820088bb407415",
+          "fieldExecId": null,
+          "managerId": null,
+          "farmerPhoneE164": "+917284830164",
+          "legacyId": "6a4bdeb3574f15bd28947ce1",
+          "attachedAt": "2026-10-28T12:06:39.813000",
+          "source": "attached"
+        },
+        {
+          "_id": "6ae1e54ff6dfcda965344d70",
+          "farm_name": "GN-Rama_Raj_Z1",
+          "mobile": "7284830164",
+          "area": "4.470640445245835",
+          "sowing_date": "2026-06-26",
+          "sowing_type": "DS",
+          "crop": "Groundnut",
+          "cropEdit": "User",
+          "co-ordinates": [
+            {
+              "latitude": 21.0533295451613,
+              "longitude": 71.4141274614028
+            },
+            {
+              "latitude": 21.051777000248713,
+              "longitude": 71.41466617584229
+            },
+            {
+              "latitude": 21.052063951747122,
+              "longitude": 71.41555941994228
+            },
+            {
+              "latitude": 21.05362100412045,
+              "longitude": 71.4150643317307
+            },
+            {
+              "latitude": 21.0533295451613,
+              "longitude": 71.4141274614028
+            }
+          ],
+          "city": "Rajula",
+          "state": "Gujarat",
+          "country": "India",
+          "date": "2026-07-06T16:58:27.727000",
+          "farmerMobile": "7284830164",
+          "farmerName": "Ramabhai",
+          "farmNameKey": "gn-rama_raj_z1",
+          "orgId": "6ae1c69f8b820088bb407416",
+          "createdBy": "6ae1c69f8b820088bb407415",
+          "fieldExecId": null,
+          "managerId": null,
+          "farmerPhoneE164": "+917284830164",
+          "legacyId": "6a4bdeb3574f15bd28947ce0",
+          "attachedAt": "2026-10-28T12:06:39.813000",
+          "source": "attached"
+        },
+        {
+          "_id": "6ae1e54ff6dfcda965344d71",
+          "farm_name": "GN-Rama_Raj_Z2",
+          "mobile": "7284830164",
+          "area": "3.3290149871722967",
+          "sowing_date": "2026-06-30",
+          "sowing_type": "DS",
+          "crop": "Groundnut",
+          "cropEdit": "User",
+          "co-ordinates": [
+            {
+              "latitude": 21.05362100412045,
+              "longitude": 71.4150643317307
+            },
+            {
+              "latitude": 21.052063951747122,
+              "longitude": 71.41555941994228
+            },
+            {
+              "latitude": 21.05231128984055,
+              "longitude": 71.41625497070358
+            },
+            {
+              "latitude": 21.053813044053957,
+              "longitude": 71.41575712773277
+            },
+            {
+              "latitude": 21.05362100412045,
+              "longitude": 71.4150643317307
+            }
+          ],
+          "city": "Rajula",
+          "state": "Gujarat",
+          "country": "India",
+          "date": "2026-07-06T16:58:27.717000",
+          "farmerMobile": "7284830164",
+          "farmerName": "Ramabhai",
+          "farmNameKey": "gn-rama_raj_z2",
+          "orgId": "6ae1c69f8b820088bb407416",
+          "createdBy": "6ae1c69f8b820088bb407415",
+          "fieldExecId": null,
+          "managerId": null,
+          "farmerPhoneE164": "+917284830164",
+          "legacyId": "6a4bdeb3574f15bd28947cdf",
+          "attachedAt": "2026-10-28T12:06:39.813000",
+          "source": "attached"
+        },
+        {
+          "_id": "6ae1e54ff6dfcda965344d72",
+          "farm_name": "GN-Rama_Raj_Z3",
+          "mobile": "7284830164",
+          "area": "8.576244014062917",
+          "sowing_date": "2026-07-03",
+          "sowing_type": "DS",
+          "crop": "Groundnut",
+          "cropEdit": "User",
+          "co-ordinates": [
+            {
+              "latitude": 21.053813044053957,
+              "longitude": 71.41575712773277
+            },
+            {
+              "latitude": 21.05231128984055,
+              "longitude": 71.41625497070358
+            },
+            {
+              "latitude": 21.052583024660862,
+              "longitude": 71.41645073890687
+            },
+            {
+              "latitude": 21.052662761399183,
+              "longitude": 71.41671876822426
+            },
+            {
+              "latitude": 21.052527954808884,
+              "longitude": 71.41679942607881
+            },
+            {
+              "latitude": 21.05271069807189,
+              "longitude": 71.41749860596914
+            },
+            {
+              "latitude": 21.052931488911078,
+              "longitude": 71.41813701595936
+            },
+            {
+              "latitude": 21.05299038002481,
+              "longitude": 71.41816057240486
+            },
+            {
+              "latitude": 21.05391470760546,
+              "longitude": 71.41779829619507
+            },
+            {
+              "latitude": 21.054345249166683,
+              "longitude": 71.41746007742381
+            },
+            {
+              "latitude": 21.054360268035865,
+              "longitude": 71.41735807493724
+            },
+            {
+              "latitude": 21.053813044053957,
+              "longitude": 71.41575712773277
+            }
+          ],
+          "city": "Rajula",
+          "state": "Gujarat",
+          "country": "India",
+          "date": "2026-07-06T16:58:27.715000",
+          "farmerMobile": "7284830164",
+          "farmerName": "Ramabhai",
+          "farmNameKey": "gn-rama_raj_z3",
+          "orgId": "6ae1c69f8b820088bb407416",
+          "createdBy": "6ae1c69f8b820088bb407415",
+          "fieldExecId": null,
+          "managerId": null,
+          "farmerPhoneE164": "+917284830164",
+          "legacyId": "6a4bdeb3574f15bd28947cde",
+          "attachedAt": "2026-10-28T12:06:39.813000",
+          "source": "attached"
+        }
+      ]
+    },
+    {
+      "country": "India",
+      "state": "Gujarat",
+      "crop": "Potato",
+      "farms": [
+        {
+          "_id": "6ad9add5e9c9b4fffca7eb12",
+          "farm_name": "potato-testing",
+          "farmNameKey": "potato-testing",
+          "co-ordinates": [
+            {
+              "latitude": 23.718090695961394,
+              "longitude": 72.76027857999807
+            },
+            {
+              "latitude": 23.71551415771809,
+              "longitude": 72.75962650620482
+            },
+            {
+              "latitude": 23.71528373272062,
+              "longitude": 72.76099929341467
+            },
+            {
+              "latitude": 23.716603431778296,
+              "longitude": 72.76128529096758
+            },
+            {
+              "latitude": 23.71798595956851,
+              "longitude": 72.76112513228571
+            },
+            {
+              "latitude": 23.718090695961394,
+              "longitude": 72.76027857999807
+            }
+          ],
+          "area": 9.244358,
+          "sowing_date": "2026-09-01",
+          "crop": "Potato",
+          "cropEdit": "User",
+          "farmerName": "akashj potato",
+          "farmerMobile": "8888888888",
+          "farmerPhoneE164": "+918888888888",
+          "sowing_type": null,
+          "seed_variety": null,
+          "mobile": "8625920133",
+          "country": "India",
+          "state": "Gujarat",
+          "city": "Vijapur Taluka",
+          "orgId": "6acbcc34ba9ce4d1f3fa32fa",
+          "createdBy": "6acbcc34ba9ce4d1f3fa32f9",
+          "createdByRole": "ceo",
+          "fieldExecId": null,
+          "managerId": null,
+          "date": "2026-10-22T06:31:48.398000",
+          "createdAt": "2026-10-22T06:31:48.398000",
+          "analysis": {
+            "stage": "ready",
+            "startedAt": "2026-10-22T06:31:48.398000",
+            "updatedAt": "2026-10-22T06:34:15.509000",
+            "attempts": 0,
+            "error": null
+          }
+        }
+      ]
+    },
+    {
+      "country": "India",
+      "state": "Gujarat",
+      "crop": "Sanghar_White_Onion",
+      "farms": [
+        {
+          "_id": "6b0d6cd10303ff16fdca6349",
+          "mobile": "9607088120",
+          "farm_name": "Mahaveerbhai_Raj_1",
+          "farmerName": "Mahaveerbhai",
+          "farmerMobile": "9607088120",
+          "area": 3.745810748647305,
+          "sowing_date": "2026-12-04",
+          "sowing_type": "Direct Sowing",
+          "harvest_date": null,
+          "crop": "Sanghar_White_Onion",
+          "crop_variety": "White Dawn",
+          "irrigation_type": null,
+          "cropEdit": "User",
+          "co-ordinates": [
+            {
+              "latitude": 21.05612716484038,
+              "longitude": 71.41750238835812
+            },
+            {
+              "latitude": 21.05673854942871,
+              "longitude": 71.41944531351328
+            },
+            {
+              "latitude": 21.05694317810045,
+              "longitude": 71.42007764428854
+            },
+            {
+              "latitude": 21.056484796969464,
+              "longitude": 71.42024964094162
+            },
+            {
+              "latitude": 21.05592347371605,
+              "longitude": 71.41849916428328
+            },
+            {
+              "latitude": 21.055682235480102,
+              "longitude": 71.41767270863056
+            },
+            {
+              "latitude": 21.05612716484038,
+              "longitude": 71.41750238835812
+            }
+          ],
+          "city": "Rajula",
+          "state": "Gujarat",
+          "country": "India",
+          "date": "2026-11-30T12:32:17.206000",
+          "farmNameKey": "mahaveerbhai_raj_1",
+          "orgId": "6af704c8584fae13020237f0",
+          "createdBy": "6aec5897fd5b29b14e3f8778",
+          "fieldExecId": "6aec5897fd5b29b14e3f8778",
+          "managerId": "6af704c8584fae13020237ef",
+          "farmerPhoneE164": "+919607088120",
+          "attachedAt": "2026-11-30T12:32:17.206000",
+          "source": "geojson_import",
+          "analysis": {
+            "error": null,
+            "stage": "ready",
+            "updatedAt": "2026-11-30T12:32:17.206000"
+          }
+        },
+        {
+          "_id": "6b067655353c1fca65c30db1",
+          "mobile": "9106261221",
+          "farm_name": "Ashishbhai_Dhadiya_3",
+          "farmerName": "Ashishbhai",
+          "farmerMobile": "9106261221",
+          "area": 1.3410749920097147,
+          "sowing_date": "2026-10-23",
+          "sowing_type": "DS",
+          "harvest_date": "2027-02-20",
+          "crop": "Sanghar_White_Onion",
+          "crop_variety": "White Dawn",
+          "irrigation_type": null,
+          "cropEdit": "User",
+          "co-ordinates": [
+            {
+              "latitude": 21.178948021119627,
+              "longitude": 71.51610910892487
+            },
+            {
+              "latitude": 21.179194686331247,
+              "longitude": 71.5167461335659
+            },
+            {
+              "latitude": 21.178556294659202,
+              "longitude": 71.51702273637056
+            },
+            {
+              "latitude": 21.178338077872876,
+              "longitude": 71.51633407920599
+            },
+            {
+              "latitude": 21.178948021119627,
+              "longitude": 71.51610910892487
+            }
+          ],
+          "city": "Dhadiya",
+          "state": "Gujarat",
+          "country": "India",
+          "date": "2026-11-25T05:47:01.347000",
+          "farmNameKey": "ashishbhai_dhadiya_3",
+          "orgId": "6af704c8584fae13020237f0",
+          "createdBy": "6afd9ca4ad4fc50fe49fec36",
+          "fieldExecId": "6afd9ca4ad4fc50fe49fec36",
+          "managerId": "6af704c8584fae13020237ef",
+          "farmerPhoneE164": "+919106261221",
+          "attachedAt": "2026-11-25T05:47:01.347000",
+          "source": "geojson_import",
+          "analysis": {
+            "error": null,
+            "stage": "ready",
+            "updatedAt": "2026-11-30T06:34:56.218000"
+          }
+        },
+        {
+          "_id": "6b03f0017d1afa06946c5256",
+          "mobile": "9607088120",
+          "farm_name": "Manishbhai_Thor_8",
+          "farmerName": "Manishbhai",
+          "farmerMobile": "9607088120",
+          "area": 1.4795432874610117,
+          "sowing_date": "2026-10-30",
+          "sowing_type": "DS",
+          "harvest_date": "2027-02-27",
+          "crop": "Sanghar_White_Onion",
+          "crop_variety": "White Dawn",
+          "irrigation_type": null,
+          "cropEdit": "User",
+          "co-ordinates": [
+            {
+              "latitude": 21.141543627104447,
+              "longitude": 71.3779803737998
+            },
+            {
+              "latitude": 21.14177002857354,
+              "longitude": 71.3782412186265
+            },
+            {
+              "latitude": 21.141982983230793,
+              "longitude": 71.37851916253567
+            },
+            {
+              "latitude": 21.142399823105684,
+              "longitude": 71.37909784913063
+            },
+            {
+              "latitude": 21.141855398098453,
+              "longitude": 71.37934561818838
+            },
+            {
+              "latitude": 21.141423546626843,
+              "longitude": 71.37804374098778
+            },
+            {
+              "latitude": 21.141543627104447,
+              "longitude": 71.3779803737998
+            }
+          ],
+          "city": "Thoradi",
+          "state": "Gujarat",
+          "country": "India",
+          "date": "2026-11-23T07:49:21.613000",
+          "farmNameKey": "manishbhai_thor_8",
+          "orgId": "6af704c8584fae13020237f0",
+          "createdBy": "6aec5897fd5b29b14e3f8778",
+          "fieldExecId": "6aec5897fd5b29b14e3f8778",
+          "managerId": "6af704c8584fae13020237ef",
+          "farmerPhoneE164": "+919607088120",
+          "attachedAt": "2026-11-23T07:49:21.613000",
+          "source": "geojson_import",
+          "analysis": {
+            "error": null,
+            "stage": "ready",
+            "updatedAt": "2026-11-30T06:31:42.516000"
+          }
+        },
+        {
+          "_id": "6ae1e54ff6dfcda965344d53",
+          "farm_name": "Borala_1A_a",
+          "mobile": "7284830164",
+          "area": 1.3386123661138596,
+          "crop": "Sanghar_White_Onion",
+          "cropEdit": "User",
+          "sowing_date": "2025-12-12",
+          "sowing_type": "TP",
+          "seed_variety": "White Dawn",
+          "co-ordinates": [
+            {
+              "latitude": 21.301325844160186,
+              "longitude": 71.87513787299395
+            },
+            {
+              "latitude": 21.301395502878435,
+              "longitude": 71.87536083161831
+            },
+            {
+              "latitude": 21.301441421387654,
+              "longitude": 71.87559351325035
+            },
+            {
+              "latitude": 21.301569180973846,
+              "longitude": 71.87599819153547
+            },
+            {
+              "latitude": 21.301637590095368,
+              "longitude": 71.87623724341393
+            },
+            {
+              "latitude": 21.301237755509575,
+              "longitude": 71.87634386122227
+            },
+            {
+              "latitude": 21.30092507161056,
+              "longitude": 71.87521632760763
+            },
+            {
+              "latitude": 21.301325844160186,
+              "longitude": 71.87513787299395
+            }
+          ],
+          "city": "Borala",
+          "state": "Gujarat",
+          "country": "India",
+          "date": "2025-12-22T10:45:12.199000",
+          "farmerMobile": "7284830164",
+          "farmNameKey": "borala_1a_a",
+          "orgId": "6ae1c69f8b820088bb407416",
+          "createdBy": "6ae1c69f8b820088bb407415",
+          "fieldExecId": null,
+          "managerId": null,
+          "farmerPhoneE164": "+917284830164",
+          "legacyId": "694a7db89e5cc877c970d323",
+          "attachedAt": "2026-10-28T12:06:39.813000",
+          "source": "attached"
+        }
+      ]
+    },
+    {
+      "country": "India",
+      "state": "Gujarat",
+      "crop": "White_Onion",
+      "farms": [
+        {
+          "_id": "6af57717773832fc9451d0bc",
+          "farm_name": "Anand_2",
+          "farmNameKey": "anand_2",
+          "co-ordinates": [
+            {
+              "latitude": 21.05906794990551,
+              "longitude": 71.44418912918914
+            },
+            {
+              "latitude": 21.059265900635765,
+              "longitude": 71.44531623762887
+            },
+            {
+              "latitude": 21.059028083082595,
+              "longitude": 71.44537761272872
+            },
+            {
+              "latitude": 21.05903681129446,
+              "longitude": 71.4456285694524
+            },
+            {
+              "latitude": 21.056994052000505,
+              "longitude": 71.44582475067199
+            },
+            {
+              "latitude": 21.056798523533857,
+              "longitude": 71.44443972036379
+            },
+            {
+              "latitude": 21.05906794990551,
+              "longitude": 71.44418912918914
+            }
+          ],
+          "area": 9.124955,
+          "sowing_date": "2026-10-02",
+          "harvest_date": "2027-02-05",
+          "crop": "White_Onion",
+          "cropEdit": "User",
+          "farmerName": "Anand_2",
+          "farmerMobile": "9865321478",
+          "farmerPhoneE164": "+919865321478",
+          "sowing_type": "Direct Sowing",
+          "seed_variety": null,
+          "mobile": "8625920133",
+          "country": "India",
+          "state": "Gujarat",
+          "city": "Rajula",
+          "orgId": "6acbcc34ba9ce4d1f3fa32fa",
+          "createdBy": "6acbcc34ba9ce4d1f3fa32f9",
+          "createdByRole": "ceo",
+          "fieldExecId": null,
+          "managerId": null,
+          "date": "2026-11-12T08:21:42.032000",
+          "createdAt": "2026-11-12T08:21:42.032000",
+          "analysis": {
+            "stage": "ready",
+            "startedAt": "2026-11-12T08:21:42.032000",
+            "updatedAt": "2026-11-12T08:22:49.595000",
+            "attempts": 0,
+            "error": null
+          },
+          "updatedAt": "2026-11-12T08:23:11.019000"
+        },
+        {
+          "_id": "6afea1ee3c087e9d90a9f3b0",
+          "farm_name": "Virubhai_1",
+          "farmNameKey": "virubhai_1",
+          "co-ordinates": [
+            {
+              "latitude": 21.179974572552197,
+              "longitude": 71.59522836845281
+            },
+            {
+              "latitude": 21.179759836430705,
+              "longitude": 71.5949302622962
+            },
+            {
+              "latitude": 21.180330539515893,
+              "longitude": 71.59377432640974
+            },
+            {
+              "latitude": 21.18082805728183,
+              "longitude": 71.59461287906555
+            },
+            {
+              "latitude": 21.179974572552197,
+              "longitude": 71.59522836845281
+            }
+          ],
+          "area": 2.056176,
+          "sowing_date": "2026-10-25",
+          "harvest_date": null,
+          "crop": "White_Onion",
+          "cropEdit": "User",
+          "farmerName": "Virubhai xyz",
+          "farmerMobile": "9999999999",
+          "farmerPhoneE164": "+919999999999",
+          "sowing_type": "Direct Sowing",
+          "seed_variety": null,
+          "mobile": "8625920133",
+          "country": "India",
+          "state": "Gujarat",
+          "city": "Jesar Taluka",
+          "orgId": "6acbcc34ba9ce4d1f3fa32fa",
+          "createdBy": "6acbcc34ba9ce4d1f3fa32f9",
+          "createdByRole": "ceo",
+          "fieldExecId": null,
+          "managerId": null,
+          "date": "2026-11-19T07:14:53.951000",
+          "createdAt": "2026-11-19T07:14:53.951000",
+          "analysis": {
+            "stage": "ready",
+            "startedAt": "2026-11-19T07:14:53.951000",
+            "updatedAt": "2026-11-19T07:15:30.381000",
+            "attempts": 0,
+            "error": null
+          }
+        },
+        {
+          "_id": "6af575c51aea30ace75962b1",
+          "farm_name": "Dhirubhi_1",
+          "farmNameKey": "dhirubhi_1",
+          "co-ordinates": [
+            {
+              "latitude": 21.05238118333817,
+              "longitude": 71.44718916461582
+            },
+            {
+              "latitude": 21.052811041143656,
+              "longitude": 71.44717446453527
+            },
+            {
+              "latitude": 21.052824759990102,
+              "longitude": 71.44727246507475
+            },
+            {
+              "latitude": 21.053464971382795,
+              "longitude": 71.4472136647513
+            },
+            {
+              "latitude": 21.053460398449687,
+              "longitude": 71.4485170719285
+            },
+            {
+              "latitude": 21.052532091004494,
+              "longitude": 71.44840927133518
+            },
+            {
+              "latitude": 21.05253209100755,
+              "longitude": 71.4478457682325
+            },
+            {
+              "latitude": 21.05238118333817,
+              "longitude": 71.44718916461582
+            }
+          ],
+          "area": 3.439248,
+          "sowing_date": "2026-08-13",
+          "harvest_date": "2026-11-26",
+          "crop": "White_Onion",
+          "cropEdit": "User",
+          "farmerName": "Dhirubhai_1",
+          "farmerMobile": "9975093267",
+          "farmerPhoneE164": "+919975093267",
+          "sowing_type": "Direct Sowing",
+          "seed_variety": null,
+          "mobile": "8625920133",
+          "country": "India",
+          "state": "Gujarat",
+          "city": "Rajula",
+          "orgId": "6acbcc34ba9ce4d1f3fa32fa",
+          "createdBy": "6acbcc34ba9ce4d1f3fa32f9",
+          "createdByRole": "ceo",
+          "fieldExecId": null,
+          "managerId": null,
+          "date": "2026-11-12T08:16:04.070000",
+          "createdAt": "2026-11-12T08:16:04.070000",
+          "analysis": {
+            "stage": "ready",
+            "startedAt": "2026-11-12T08:16:04.070000",
+            "updatedAt": "2026-11-12T08:16:39.596000",
+            "attempts": 0,
+            "error": null
+          }
+        }
+      ]
+    },
+    {
+      "country": "India",
+      "state": "Haryana",
+      "crop": "Gram",
+      "farms": [
+        {
+          "_id": "6b0d4947fa96fa8348f0184d",
+          "farm_name": "Test_Farm_1",
+          "farmNameKey": "test_farm_1",
+          "co-ordinates": [
+            {
+              "latitude": 28.89913855025266,
+              "longitude": 76.94886018890384
+            },
+            {
+              "latitude": 28.89913855025266,
+              "longitude": 76.95008634158478
+            },
+            {
+              "latitude": 28.898136647470693,
+              "longitude": 76.95008634158478
+            },
+            {
+              "latitude": 28.898136647470693,
+              "longitude": 76.94886018890384
+            },
+            {
+              "latitude": 28.89913855025266,
+              "longitude": 76.94886018890384
+            }
+          ],
+          "area": 3.293359,
+          "sowing_date": "2026-11-01",
+          "harvest_date": null,
+          "crop": "Gram",
+          "cropEdit": "Model",
+          "farmerName": "Lalchand Saini Test",
+          "farmerMobile": "9785703708",
+          "farmerPhoneE164": "+919785703708",
+          "sowing_type": "Direct Sowing",
+          "seed_variety": null,
+          "mobile": "9785703708",
+          "country": "India",
+          "state": "Haryana",
+          "city": "Thana Kalan",
+          "orgId": "6b0aa97a9dd2f624793f0dbe",
+          "createdBy": "6b0aa97a9dd2f624793f0dbd",
+          "createdByRole": "farmer",
+          "fieldExecId": null,
+          "managerId": null,
+          "date": "2026-11-30T10:00:37.778000",
+          "createdAt": "2026-11-30T10:00:37.778000",
+          "analysis": {
+            "stage": "ready",
+            "startedAt": "2026-11-30T10:00:37.778000",
+            "updatedAt": "2026-11-30T11:46:15.964000",
+            "attempts": 4,
+            "error": null
+          }
+        }
+      ]
+    },
+    {
+      "country": "India",
+      "state": "Haryana",
+      "crop": "Potato",
+      "farms": [
+        {
+          "_id": "6b001cf6c2c0c984c629f129",
+          "farm_name": "ZZ_after2_20Nov",
+          "farmNameKey": "zz_after2_20nov",
+          "co-ordinates": [
+            {
+              "latitude": 29.004715847484746,
+              "longitude": 76.49755229271074
+            },
+            {
+              "latitude": 29.004715847484746,
+              "longitude": 76.49902367592705
+            },
+            {
+              "latitude": 29.003600578365052,
+              "longitude": 76.49902367592705
+            },
+            {
+              "latitude": 29.003600578365052,
+              "longitude": 76.49755229271074
+            },
+            {
+              "latitude": 29.004715847484746,
+              "longitude": 76.49755229271074
+            }
+          ],
+          "area": 4.394727,
+          "sowing_date": "2026-11-10",
+          "harvest_date": null,
+          "crop": "Potato",
+          "cropEdit": "Model",
+          "farmerName": "Mayur Dongre",
+          "farmerMobile": "8625920133",
+          "farmerPhoneE164": "+918625920133",
+          "sowing_type": "Direct Sowing",
+          "seed_variety": null,
+          "mobile": "8625920133",
+          "country": "India",
+          "state": "Haryana",
+          "city": "Indergarh",
+          "orgId": "6acbcc34ba9ce4d1f3fa32fa",
+          "createdBy": "6acbcc34ba9ce4d1f3fa32f9",
+          "createdByRole": "ceo",
+          "fieldExecId": null,
+          "managerId": null,
+          "date": "2026-11-20T10:12:04.925000",
+          "createdAt": "2026-11-20T10:12:04.925000",
+          "analysis": {
+            "stage": "ready",
+            "startedAt": "2026-11-20T10:12:04.925000",
+            "updatedAt": "2026-11-20T10:12:38.038000",
+            "attempts": 0,
+            "error": null
+          }
+        },
+        {
+          "_id": "6b001bfec2c0c984c629f128",
+          "farm_name": "ZZ_after_20Nov",
+          "farmNameKey": "zz_after_20nov",
+          "co-ordinates": [
+            {
+              "latitude": 29.004715847484746,
+              "longitude": 76.49755229271074
+            },
+            {
+              "latitude": 29.004715847484746,
+              "longitude": 76.49902367592705
+            },
+            {
+              "latitude": 29.003600578365052,
+              "longitude": 76.49902367592705
+            },
+            {
+              "latitude": 29.003600578365052,
+              "longitude": 76.49755229271074
+            },
+            {
+              "latitude": 29.004715847484746,
+              "longitude": 76.49755229271074
+            }
+          ],
+          "area": 4.394727,
+          "sowing_date": "2026-11-10",
+          "harvest_date": null,
+          "crop": "Potato",
+          "cropEdit": "Model",
+          "farmerName": "Mayur Dongre",
+          "farmerMobile": "8625920133",
+          "farmerPhoneE164": "+918625920133",
+          "sowing_type": "Direct Sowing",
+          "seed_variety": null,
+          "mobile": "8625920133",
+          "country": "India",
+          "state": "Haryana",
+          "city": "Indergarh",
+          "orgId": "6acbcc34ba9ce4d1f3fa32fa",
+          "createdBy": "6acbcc34ba9ce4d1f3fa32f9",
+          "createdByRole": "ceo",
+          "fieldExecId": null,
+          "managerId": null,
+          "date": "2026-11-20T10:07:57.686000",
+          "createdAt": "2026-11-20T10:07:57.686000",
+          "analysis": {
+            "stage": "ready",
+            "startedAt": "2026-11-20T10:07:57.686000",
+            "updatedAt": "2026-11-20T10:08:35.503000",
+            "attempts": 0,
+            "error": null
+          }
+        },
+        {
+          "_id": "6b001a55cc4d1a1a886dd287",
+          "farm_name": "ZZ_before_20Nov",
+          "farmNameKey": "zz_before_20nov",
+          "co-ordinates": [
+            {
+              "latitude": 29.004715847484746,
+              "longitude": 76.49755229271074
+            },
+            {
+              "latitude": 29.004715847484746,
+              "longitude": 76.49902367592705
+            },
+            {
+              "latitude": 29.003600578365052,
+              "longitude": 76.49902367592705
+            },
+            {
+              "latitude": 29.003600578365052,
+              "longitude": 76.49755229271074
+            },
+            {
+              "latitude": 29.004715847484746,
+              "longitude": 76.49755229271074
+            }
+          ],
+          "area": 4.394727,
+          "sowing_date": "2026-11-10",
+          "harvest_date": null,
+          "crop": "Potato",
+          "cropEdit": "Model",
+          "farmerName": "Mayur Dongre",
+          "farmerMobile": "8625920133",
+          "farmerPhoneE164": "+918625920133",
+          "sowing_type": "Direct Sowing",
+          "seed_variety": null,
+          "mobile": "8625920133",
+          "country": "India",
+          "state": "Haryana",
+          "city": "Indergarh",
+          "orgId": "6acbcc34ba9ce4d1f3fa32fa",
+          "createdBy": "6acbcc34ba9ce4d1f3fa32f9",
+          "createdByRole": "ceo",
+          "fieldExecId": null,
+          "managerId": null,
+          "date": "2026-11-20T10:00:51.726000",
+          "createdAt": "2026-11-20T10:00:51.726000",
+          "analysis": {
+            "stage": "ready",
+            "startedAt": "2026-11-20T10:00:51.726000",
+            "updatedAt": "2026-11-20T10:01:32.444000",
+            "attempts": 0,
+            "error": null
+          }
+        },
+        {
+          "_id": "6b00186640b5eb8c199648cf",
+          "farm_name": "ZZ_timing_test_20Nov",
+          "farmNameKey": "zz_timing_test_20nov",
+          "co-ordinates": [
+            {
+              "latitude": 29.004715847484746,
+              "longitude": 76.49755229271074
+            },
+            {
+              "latitude": 29.004715847484746,
+              "longitude": 76.49902367592705
+            },
+            {
+              "latitude": 29.003600578365052,
+              "longitude": 76.49902367592705
+            },
+            {
+              "latitude": 29.003600578365052,
+              "longitude": 76.49755229271074
+            },
+            {
+              "latitude": 29.004715847484746,
+              "longitude": 76.49755229271074
+            }
+          ],
+          "area": 4.394727,
+          "sowing_date": "2026-11-10",
+          "harvest_date": null,
+          "crop": "Potato",
+          "cropEdit": "Model",
+          "farmerName": "Mayur Dongre",
+          "farmerMobile": "8625920133",
+          "farmerPhoneE164": "+918625920133",
+          "sowing_type": "Direct Sowing",
+          "seed_variety": null,
+          "mobile": "8625920133",
+          "country": "India",
+          "state": "Haryana",
+          "city": "Indergarh",
+          "orgId": "6acbcc34ba9ce4d1f3fa32fa",
+          "createdBy": "6acbcc34ba9ce4d1f3fa32f9",
+          "createdByRole": "ceo",
+          "fieldExecId": null,
+          "managerId": null,
+          "date": "2026-11-20T09:52:37.407000",
+          "createdAt": "2026-11-20T09:52:37.407000",
+          "analysis": {
+            "stage": "ready",
+            "startedAt": "2026-11-20T09:52:37.407000",
+            "updatedAt": "2026-11-20T09:53:17.462000",
+            "attempts": 0,
+            "error": null
+          }
+        }
+      ]
+    },
+    {
+      "country": "India",
+      "state": "Haryana",
+      "crop": "Wheat",
+      "farms": [
+        {
+          "_id": "6b0d54305a5fffaeb1eddee5",
+          "farm_name": "Test_Farm_2",
+          "farmNameKey": "test_farm_2",
+          "co-ordinates": [
+            {
+              "latitude": 28.89641907734449,
+              "longitude": 76.9513124942639
+            },
+            {
+              "latitude": 28.89641907734449,
+              "longitude": 76.95245690343296
+            },
+            {
+              "latitude": 28.895488714993633,
+              "longitude": 76.95245690343296
+            },
+            {
+              "latitude": 28.895488714993633,
+              "longitude": 76.9513124942639
+            },
+            {
+              "latitude": 28.89641907734449,
+              "longitude": 76.9513124942639
+            }
+          ],
+          "area": 2.854392,
+          "sowing_date": "2026-11-01",
+          "harvest_date": null,
+          "crop": "Wheat",
+          "cropEdit": "User",
+          "farmerName": "Lalchand Saini Test",
+          "farmerMobile": "9785703708",
+          "farmerPhoneE164": "+919785703708",
+          "sowing_type": "Direct Sowing",
+          "seed_variety": null,
+          "mobile": "9785703708",
+          "country": "India",
+          "state": "Haryana",
+          "city": "Thana Kalan",
+          "orgId": "6b0aa97a9dd2f624793f0dbe",
+          "createdBy": "6b0aa97a9dd2f624793f0dbd",
+          "createdByRole": "farmer",
+          "fieldExecId": null,
+          "managerId": null,
+          "date": "2026-11-30T10:47:11.187000",
+          "createdAt": "2026-11-30T10:47:11.187000",
+          "analysis": {
+            "stage": "ready",
+            "startedAt": "2026-11-30T10:47:11.187000",
+            "updatedAt": "2026-11-30T11:44:29.485000",
+            "attempts": 2,
+            "error": null
+          }
+        },
+        {
+          "_id": "6b001f8ef3686defb65e6133",
+          "farm_name": "ZZ_crop_20Nov",
+          "farmNameKey": "zz_crop_20nov",
+          "co-ordinates": [
+            {
+              "latitude": 29.004715847484746,
+              "longitude": 76.49755229271074
+            },
+            {
+              "latitude": 29.004715847484746,
+              "longitude": 76.49902367592705
+            },
+            {
+              "latitude": 29.003600578365052,
+              "longitude": 76.49902367592705
+            },
+            {
+              "latitude": 29.003600578365052,
+              "longitude": 76.49755229271074
+            },
+            {
+              "latitude": 29.004715847484746,
+              "longitude": 76.49755229271074
+            }
+          ],
+          "area": 4.394727,
+          "sowing_date": "2026-11-10",
+          "harvest_date": null,
+          "crop": "Wheat",
+          "cropEdit": "User",
+          "farmerName": "Mayur Dongre",
+          "farmerMobile": "8625920133",
+          "farmerPhoneE164": "+918625920133",
+          "sowing_type": "Direct Sowing",
+          "seed_variety": null,
+          "mobile": "8625920133",
+          "country": "India",
+          "state": "Haryana",
+          "city": "Indergarh",
+          "orgId": "6acbcc34ba9ce4d1f3fa32fa",
+          "createdBy": "6acbcc34ba9ce4d1f3fa32f9",
+          "createdByRole": "ceo",
+          "fieldExecId": null,
+          "managerId": null,
+          "date": "2026-11-20T10:23:08.985000",
+          "createdAt": "2026-11-20T10:23:08.985000",
+          "analysis": {
+            "stage": "ready",
+            "startedAt": "2026-11-20T10:23:08.985000",
+            "updatedAt": "2026-11-20T10:23:42.403000",
+            "attempts": 0,
+            "error": null
+          }
+        }
+      ]
+    },
+    {
+      "country": "India",
+      "state": "Maharashtra",
+      "crop": "Banana",
+      "farms": [
+        {
+          "_id": "6ae17dfcb5c9d0e0545be959",
+          "mobile": "9657649214",
+          "farm_name": "Hajamdi",
+          "farmerName": "Hajamdi",
+          "farmerMobile": "9089822407",
+          "area": 9.888129696556787,
+          "sowing_date": "2026-06-05",
+          "sowing_type": "TP",
+          "harvest_date": "2027-03-30",
+          "crop": "Banana",
+          "crop_variety": null,
+          "irrigation_type": null,
+          "cropEdit": "User",
+          "co-ordinates": [
+            {
+              "latitude": 21.10977166823931,
+              "longitude": 75.84812805844899
+            },
+            {
+              "latitude": 21.109462456420673,
+              "longitude": 75.85079955018887
+            },
+            {
+              "latitude": 21.10786101306886,
+              "longitude": 75.85076733946748
+            },
+            {
+              "latitude": 21.10800118737262,
+              "longitude": 75.84968941852354
+            },
+            {
+              "latitude": 21.1081889386987,
+              "longitude": 75.84922525552295
+            },
+            {
+              "latitude": 21.10858530260931,
+              "longitude": 75.84913659517453
+            },
+            {
+              "latitude": 21.108606163867766,
+              "longitude": 75.84888626007309
+            },
+            {
+              "latitude": 21.10876783862078,
+              "longitude": 75.84856812588167
+            },
+            {
+              "latitude": 21.108966020576084,
+              "longitude": 75.84852118805016
+            },
+            {
+              "latitude": 21.109024489169837,
+              "longitude": 75.84816808589915
+            },
+            {
+              "latitude": 21.10977166823931,
+              "longitude": 75.84812805844899
+            }
+          ],
+          "city": "Karanji",
+          "state": "Maharashtra",
+          "country": "India",
+          "date": "2026-09-21T09:44:13.939000",
+          "updated_at": "2026-10-28T02:49:04.478000",
+          "created_at": "2026-10-28T02:49:04.478000",
+          "farmNameKey": "hajamdi",
+          "orgId": "6ae1704557cfb50e0e41d6cf",
+          "createdBy": "6ae1704557cfb50e0e41d6cc",
+          "fieldExecId": "6ae1704557cfb50e0e41d6cc",
+          "managerId": "6ae1704557cfb50e0e41d6cb",
+          "farmerPhoneE164": "+919089822407",
+          "legacyId": "6ae162a0d1699f0fca8c016f",
+          "attachedAt": "2026-10-28T04:45:48.345000",
+          "source": "attached",
+          "analysis": {
+            "error": null,
+            "stage": "ready",
+            "updatedAt": "2026-11-30T05:30:07.463000"
+          }
+        },
+        {
+          "_id": "6ae17dfcb5c9d0e0545be95e",
+          "mobile": "9657649214",
+          "farm_name": "Sandeep_Mahajan",
+          "farmerName": "Sandeep Mahajan",
+          "farmerMobile": "9423772626",
+          "area": 3.691913417883065,
+          "sowing_date": "2026-05-22",
+          "sowing_type": "TP",
+          "crop": "Banana",
+          "crop_variety": null,
+          "irrigation_type": null,
+          "cropEdit": "User",
+          "co-ordinates": [
+            {
+              "latitude": 21.189951629061913,
+              "longitude": 75.9514244724152
+            },
+            {
+              "latitude": 21.191593048406524,
+              "longitude": 75.95134249653762
+            },
+            {
+              "latitude": 21.191704844963738,
+              "longitude": 75.95231845026683
+            },
+            {
+              "latitude": 21.190689611363087,
+              "longitude": 75.9524242037669
+            },
+            {
+              "latitude": 21.190638245377336,
+              "longitude": 75.95181687652365
+            },
+            {
+              "latitude": 21.189929955154824,
+              "longitude": 75.95183708668043
+            },
+            {
+              "latitude": 21.189951629061913,
+              "longitude": 75.9514244724152
+            }
+          ],
+          "city": "Chinawal",
+          "state": "Maharashtra",
+          "country": "India",
+          "date": "2026-09-19T06:19:38.185000",
+          "updated_at": "2026-10-28T02:49:04.737000",
+          "created_at": "2026-10-28T02:49:04.737000",
+          "farmNameKey": "sandeep_mahajan",
+          "orgId": "6ae1704557cfb50e0e41d6cf",
+          "createdBy": "6ae1704557cfb50e0e41d6cc",
+          "fieldExecId": "6ae1704557cfb50e0e41d6cc",
+          "managerId": "6ae1704557cfb50e0e41d6cb",
+          "farmerPhoneE164": "+919423772626",
+          "legacyId": "6ae162a0d1699f0fca8c0174",
+          "attachedAt": "2026-10-28T04:45:48.345000",
+          "source": "attached",
+          "analysis": {
+            "error": null,
+            "stage": "ready",
+            "updatedAt": "2026-11-30T05:31:15.580000"
+          }
+        },
+        {
+          "_id": "6ae17dfcb5c9d0e0545be95d",
+          "mobile": "9657649214",
+          "farm_name": "Sampat_Mahajan",
+          "farmerName": "Sampat Mahajan",
+          "farmerMobile": "8657797511",
+          "area": 2.8413366705097034,
+          "sowing_date": "2026-06-10",
+          "sowing_type": "TP",
+          "crop": "Banana",
+          "crop_variety": null,
+          "irrigation_type": null,
+          "cropEdit": "User",
+          "co-ordinates": [
+            {
+              "latitude": 21.136934311909517,
+              "longitude": 75.88693663599359
+            },
+            {
+              "latitude": 21.13808158593821,
+              "longitude": 75.8870094031917
+            },
+            {
+              "latitude": 21.138045650634737,
+              "longitude": 75.88766451721165
+            },
+            {
+              "latitude": 21.137785467417068,
+              "longitude": 75.88770209638659
+            },
+            {
+              "latitude": 21.137710414480928,
+              "longitude": 75.88799199287897
+            },
+            {
+              "latitude": 21.136876999203484,
+              "longitude": 75.88777356407876
+            },
+            {
+              "latitude": 21.136934311909517,
+              "longitude": 75.88693663599359
+            }
+          ],
+          "city": "Savada",
+          "state": "Maharashtra",
+          "country": "India",
+          "date": "2026-09-19T06:19:38.183000",
+          "updated_at": "2026-10-28T02:49:04.689000",
+          "created_at": "2026-10-28T02:49:04.689000",
+          "farmNameKey": "sampat_mahajan",
+          "orgId": "6ae1704557cfb50e0e41d6cf",
+          "createdBy": "6ae1704557cfb50e0e41d6cc",
+          "fieldExecId": "6ae1704557cfb50e0e41d6cc",
+          "managerId": "6ae1704557cfb50e0e41d6cb",
+          "farmerPhoneE164": "+918657797511",
+          "legacyId": "6ae162a0d1699f0fca8c0173",
+          "attachedAt": "2026-10-28T04:45:48.345000",
+          "source": "attached",
+          "analysis": {
+            "error": null,
+            "stage": "ready",
+            "updatedAt": "2026-11-30T05:31:01.400000"
+          }
+        },
+        {
+          "_id": "6ae17dfcb5c9d0e0545be95b",
+          "mobile": "9657649214",
+          "farm_name": "Nitin_Mahajan",
+          "farmerName": "Nitin Mahajan",
+          "farmerMobile": "9403570654",
+          "area": 3.998307737569355,
+          "sowing_date": "2026-05-01",
+          "sowing_type": "TP",
+          "crop": "Banana",
+          "crop_variety": null,
+          "irrigation_type": null,
+          "cropEdit": "User",
+          "co-ordinates": [
+            {
+              "latitude": 21.102652470495155,
+              "longitude": 75.89076069295538
+            },
+            {
+              "latitude": 21.103671575381725,
+              "longitude": 75.89077417827524
+            },
+            {
+              "latitude": 21.103665321829286,
+              "longitude": 75.89142388172137
+            },
+            {
+              "latitude": 21.10434225572566,
+              "longitude": 75.89140081551969
+            },
+            {
+              "latitude": 21.105207375176597,
+              "longitude": 75.89141547856123
+            },
+            {
+              "latitude": 21.105201075798092,
+              "longitude": 75.89166238489352
+            },
+            {
+              "latitude": 21.103686987175852,
+              "longitude": 75.89168202927296
+            },
+            {
+              "latitude": 21.102976118171796,
+              "longitude": 75.8916743233759
+            },
+            {
+              "latitude": 21.10294722105781,
+              "longitude": 75.89219254495337
+            },
+            {
+              "latitude": 21.10275556060603,
+              "longitude": 75.89213271022992
+            },
+            {
+              "latitude": 21.10271797062019,
+              "longitude": 75.89167239690163
+            },
+            {
+              "latitude": 21.102652470495155,
+              "longitude": 75.89076069295538
+            }
+          ],
+          "city": "Thorgavan",
+          "state": "Maharashtra",
+          "country": "India",
+          "date": "2026-09-19T06:19:38.181000",
+          "updated_at": "2026-10-28T02:49:04.589000",
+          "created_at": "2026-10-28T02:49:04.589000",
+          "farmNameKey": "nitin_mahajan",
+          "orgId": "6ae1704557cfb50e0e41d6cf",
+          "createdBy": "6ae1704557cfb50e0e41d6cc",
+          "fieldExecId": "6ae1704557cfb50e0e41d6cc",
+          "managerId": "6ae1704557cfb50e0e41d6cb",
+          "farmerPhoneE164": "+919403570654",
+          "legacyId": "6ae162a0d1699f0fca8c0171",
+          "attachedAt": "2026-10-28T04:45:48.345000",
+          "source": "attached",
+          "analysis": {
+            "error": null,
+            "stage": "ready",
+            "updatedAt": "2026-11-30T05:30:34.743000"
+          }
+        }
+      ]
+    },
+    {
+      "country": "India",
+      "state": "Maharashtra",
+      "crop": "Cotton",
+      "farms": [
+        {
+          "_id": "6adb3bfa113810bfaa9e4422",
+          "farm_name": "Test",
+          "farmNameKey": "test",
+          "co-ordinates": [
+            {
+              "latitude": 18.482530563318093,
+              "longitude": 73.84753265326918
+            },
+            {
+              "latitude": 18.482762691637674,
+              "longitude": 73.84806769413231
+            },
+            {
+              "latitude": 18.482357816456982,
+              "longitude": 73.84848889651505
+            },
+            {
+              "latitude": 18.481947541965965,
+              "longitude": 73.84832952264077
+            },
+            {
+              "latitude": 18.481812583472376,
+              "longitude": 73.84807338544366
+            },
+            {
+              "latitude": 18.481952940756344,
+              "longitude": 73.84766925883392
+            },
+            {
+              "latitude": 18.48237401191875,
+              "longitude": 73.84747573341363
+            },
+            {
+              "latitude": 18.482530563318093,
+              "longitude": 73.84753265326918
+            }
+          ],
+          "area": 1.829139,
+          "sowing_date": "2026-09-04",
+          "harvest_date": "2026-11-28",
+          "crop": "Cotton",
+          "cropEdit": "Model",
+          "farmerName": "Test ELAI",
+          "farmerMobile": "8483858597",
+          "farmerPhoneE164": "+918483858597",
+          "sowing_type": "Direct Sowing",
+          "seed_variety": null,
+          "mobile": "8625920133",
+          "country": "India",
+          "state": "Maharashtra",
+          "city": "Pune",
+          "orgId": "6acbcc34ba9ce4d1f3fa32fa",
+          "createdBy": "6acbcc34ba9ce4d1f3fa32f9",
+          "createdByRole": "ceo",
+          "fieldExecId": null,
+          "managerId": null,
+          "date": "2026-10-23T10:50:33.176000",
+          "createdAt": "2026-10-23T10:50:33.176000",
+          "analysis": {
+            "stage": "ready",
+            "startedAt": "2026-10-23T10:50:33.176000",
+            "updatedAt": "2026-10-23T10:52:59.263000",
+            "attempts": 0,
+            "error": null
+          }
+        },
+        {
+          "_id": "6acf2df85302dd4cce99033d",
+          "farm_name": "Test89",
+          "mobile": "8483858597",
+          "area": 0.4323843963538102,
+          "city": "Pune",
+          "co-ordinates": [
+            {
+              "latitude": 18.486561674698876,
+              "longitude": 73.85771501678624
+            },
+            {
+              "latitude": 18.486543898442378,
+              "longitude": 73.85824920524169
+            },
+            {
+              "latitude": 18.486022460759386,
+              "longitude": 73.85844288760424
+            },
+            {
+              "latitude": 18.48597505725553,
+              "longitude": 73.85764941469657
+            },
+            {
+              "latitude": 18.486561674698876,
+              "longitude": 73.85771501678624
+            }
+          ],
+          "country": "India",
+          "crop": "Cotton",
+          "cropEdit": "Model",
+          "date": "2026-10-13T11:23:27.666000",
+          "sowing_date": "2026-09-17",
+          "state": "Maharashtra",
+          "updated_at": "2026-10-14T07:21:05.236000",
+          "created_at": "2026-10-14T07:21:05.236000",
+          "farmerMobile": "9879879879",
+          "orgId": "6acbcc34ba9ce4d1f3fa32fa",
+          "createdBy": "6acf2c83c06849e5e3dd499c",
+          "fieldExecId": "6acf2c83c06849e5e3dd499c",
+          "managerId": "6ac8a6a4c52ba6b0901662ba",
+          "farmerPhoneE164": "+919879879879",
+          "legacyId": "6acf2d611b5bdfbe51fe8725",
+          "attachedAt": "2026-10-14T07:23:36.383000",
+          "source": "attached",
+          "farmNameKey": "test89",
+          "analysis": {
+            "error": null,
+            "stage": "ready",
+            "updatedAt": "2026-10-21T15:11:44.840000"
+          },
+          "harvest_date": "2026-11-12",
+          "updatedAt": "2026-10-30T17:35:21.970000",
+          "harvest_date_updated_at": "2026-11-28T05:38:35.621000",
+          "initial_harvest_date": "2026-11-10"
+        }
+      ]
+    },
+    {
+      "country": "India",
+      "state": "Maharashtra",
+      "crop": "Gram",
+      "farms": [
+        {
+          "_id": "6b03efa355aca56848952d69",
+          "farm_name": "Testfarm",
+          "farmNameKey": "testfarm",
+          "co-ordinates": [
+            {
+              "latitude": 18.08001109163996,
+              "longitude": 74.03020382911413
+            },
+            {
+              "latitude": 18.078888225045432,
+              "longitude": 74.03011526667314
+            },
+            {
+              "latitude": 18.07882278067632,
+              "longitude": 74.03060199792117
+            },
+            {
+              "latitude": 18.07994939455395,
+              "longitude": 74.03072383475251
+            },
+            {
+              "latitude": 18.08001109163996,
+              "longitude": 74.03020382911413
+            }
+          ],
+          "area": 1.667528,
+          "sowing_date": "2026-10-02",
+          "harvest_date": null,
+          "crop": "Gram",
+          "cropEdit": "Model",
+          "farmerName": "Mayur Dongre",
+          "farmerMobile": "9898979796",
+          "farmerPhoneE164": "+919898979796",
+          "sowing_type": "Direct Sowing",
+          "seed_variety": null,
+          "mobile": "9898979796",
+          "country": "India",
+          "state": "Maharashtra",
+          "city": "Bavada",
+          "orgId": "6b03ddc3143ea506c9a6b2be",
+          "createdBy": "6b03ddc3143ea506c9a6b2bd",
+          "createdByRole": "manager",
+          "fieldExecId": null,
+          "managerId": "6b03ddc3143ea506c9a6b2bd",
+          "date": "2026-11-23T07:47:46.719000",
+          "createdAt": "2026-11-23T07:47:46.719000",
+          "analysis": {
+            "stage": "ready",
+            "startedAt": "2026-11-23T07:48:46.981000",
+            "updatedAt": "2026-11-23T07:49:54.311000",
+            "attempts": 1,
+            "error": null
+          }
+        },
+        {
+          "_id": "6adb3e26a88bb1d39f41411a",
+          "farm_name": "Test78",
+          "farmNameKey": "test78",
+          "co-ordinates": [
+            {
+              "latitude": 18.41096047986173,
+              "longitude": 73.84827720577076
+            },
+            {
+              "latitude": 18.41105023232224,
+              "longitude": 73.84873509668938
+            },
+            {
+              "latitude": 18.410640492447683,
+              "longitude": 73.84898734797477
+            },
+            {
+              "latitude": 18.410576755045966,
+              "longitude": 73.84825527087665
+            },
+            {
+              "latitude": 18.41096047986173,
+              "longitude": 73.84827720577076
+            }
+          ],
+          "area": 0.711497,
+          "sowing_date": "2026-10-02",
+          "harvest_date": "2026-11-28",
+          "crop": "Gram",
+          "cropEdit": "Model",
+          "farmerName": "Test",
+          "farmerMobile": "8483858597",
+          "farmerPhoneE164": "+918483858597",
+          "sowing_type": "Direct Sowing",
+          "seed_variety": null,
+          "mobile": "8625920133",
+          "country": "India",
+          "state": "Maharashtra",
+          "city": "Dhayari",
+          "orgId": "6acbcc34ba9ce4d1f3fa32fa",
+          "createdBy": "6acbcc34ba9ce4d1f3fa32f9",
+          "createdByRole": "ceo",
+          "fieldExecId": null,
+          "managerId": null,
+          "date": "2026-10-23T10:59:49.506000",
+          "createdAt": "2026-10-23T10:59:49.506000",
+          "analysis": {
+            "stage": "ready",
+            "startedAt": "2026-10-23T10:59:49.506000",
+            "updatedAt": "2026-10-23T11:01:15.074000",
+            "attempts": 0,
+            "error": null
+          }
+        },
+        {
+          "_id": "6ad9971c603e6bce80dcb533",
+          "farm_name": "md-test3",
+          "farmNameKey": "md-test3",
+          "co-ordinates": [
+            {
+              "latitude": 18.37488342302568,
+              "longitude": 73.8646286317589
+            },
+            {
+              "latitude": 18.374007983398258,
+              "longitude": 73.8667929683518
+            },
+            {
+              "latitude": 18.37420486760843,
+              "longitude": 73.8669042671312
+            },
+            {
+              "latitude": 18.374276091948502,
+              "longitude": 73.86702021244741
+            },
+            {
+              "latitude": 18.375169068301798,
+              "longitude": 73.8649714410453
+            },
+            {
+              "latitude": 18.37488342302568,
+              "longitude": 73.8646286317589
+            }
+          ],
+          "area": 2.405684,
+          "sowing_date": "2026-09-01",
+          "crop": "Gram",
+          "cropEdit": "Model",
+          "farmerName": "Akash Sarode",
+          "farmerMobile": "8888888888",
+          "farmerPhoneE164": "+918888888888",
+          "sowing_type": null,
+          "seed_variety": null,
+          "mobile": "8625920133",
+          "country": "India",
+          "state": "Maharashtra",
+          "city": "Haveli Subdistrict",
+          "orgId": "6acbcc34ba9ce4d1f3fa32fa",
+          "createdBy": "6acbcc34ba9ce4d1f3fa32f9",
+          "createdByRole": "ceo",
+          "fieldExecId": null,
+          "managerId": null,
+          "date": "2026-10-22T04:54:51.206000",
+          "createdAt": "2026-10-22T04:54:51.206000",
+          "analysis": {
+            "stage": "ready",
+            "startedAt": "2026-10-22T04:54:51.206000",
+            "updatedAt": "2026-10-22T04:57:09.973000",
+            "attempts": 0,
+            "error": null
+          }
+        },
+        {
+          "_id": "6b0d67baa1600fcf72e97c9d",
+          "farm_name": "Test_Farm_Add",
+          "farmNameKey": "test_farm_add",
+          "co-ordinates": [
+            {
+              "latitude": 18.483945077731832,
+              "longitude": 73.86427290645045
+            },
+            {
+              "latitude": 18.48393871712875,
+              "longitude": 73.86525206691272
+            },
+            {
+              "latitude": 18.482692034341753,
+              "longitude": 73.86413877488047
+            },
+            {
+              "latitude": 18.483945077731832,
+              "longitude": 73.86427290645045
+            }
+          ],
+          "area": 1.782852,
+          "sowing_date": "2026-11-07",
+          "harvest_date": "2026-12-17",
+          "crop": "Gram",
+          "cropEdit": "Model",
+          "farmerName": "Test",
+          "farmerMobile": "8789878989",
+          "farmerPhoneE164": "+918789878989",
+          "sowing_type": "Direct Sowing",
+          "seed_variety": null,
+          "mobile": "9502259868",
+          "country": "India",
+          "state": "Maharashtra",
+          "city": "Pune",
+          "orgId": "6ae1c40357082837c16b0827",
+          "createdBy": "6ae1c40357082837c16b0826",
+          "createdByRole": "ceo",
+          "fieldExecId": null,
+          "managerId": null,
+          "date": "2026-11-30T12:10:33.240000",
+          "createdAt": "2026-11-30T12:10:33.240000",
+          "analysis": {
+            "stage": "failed",
+            "startedAt": "2026-11-30T12:10:33.240000",
+            "updatedAt": "2026-11-30T12:13:15.398000",
+            "attempts": 3,
+            "error": "The analysis could not be started. Please retry."
+          }
+        }
+      ]
+    },
+    {
+      "country": "India",
+      "state": "Maharashtra",
+      "crop": "Maize",
+      "farms": [
+        {
+          "_id": "6ad895224afba211d8573a44",
+          "farm_name": "md-test2",
+          "farmNameKey": "md-test2",
+          "co-ordinates": [
+            {
+              "latitude": 18.37516525166687,
+              "longitude": 73.86491635809796
+            },
+            {
+              "latitude": 18.374946305848795,
+              "longitude": 73.86474101934073
+            },
+            {
+              "latitude": 18.374105551410196,
+              "longitude": 73.86685431250035
+            },
+            {
+              "latitude": 18.37421718023725,
+              "longitude": 73.8669136053485
+            },
+            {
+              "latitude": 18.37427963134759,
+              "longitude": 73.86700312256994
+            },
+            {
+              "latitude": 18.37516525166687,
+              "longitude": 73.86491635809796
+            }
+          ],
+          "area": 1.596676,
+          "sowing_date": "2026-09-02",
+          "crop": "Maize",
+          "cropEdit": "Model",
+          "farmerName": "Akash Wayal",
+          "farmerMobile": "8888888888",
+          "farmerPhoneE164": "+918888888888",
+          "sowing_type": null,
+          "seed_variety": null,
+          "mobile": "8625920133",
+          "country": "India",
+          "state": "Maharashtra",
+          "city": "Haveli Subdistrict",
+          "orgId": "6acbcc34ba9ce4d1f3fa32fa",
+          "createdBy": "6acbcc34ba9ce4d1f3fa32f9",
+          "createdByRole": "ceo",
+          "fieldExecId": null,
+          "managerId": null,
+          "date": "2026-10-21T10:34:10.218000",
+          "createdAt": "2026-10-21T10:34:10.218000",
+          "analysis": {
+            "stage": "ready",
+            "startedAt": "2026-10-21T10:34:10.218000",
+            "updatedAt": "2026-10-21T12:49:32.611000",
+            "attempts": 2,
+            "error": null
+          }
+        },
+        {
+          "_id": "6acf2df85302dd4cce99033c",
+          "farm_name": "Test5",
+          "mobile": "8483858597",
+          "area": 5.043896475883148,
+          "city": "Kolhapur",
+          "co-ordinates": [
+            {
+              "latitude": 16.698410029783872,
+              "longitude": 74.25190776125967
+            },
+            {
+              "latitude": 16.698436648840968,
+              "longitude": 74.25385313071399
+            },
+            {
+              "latitude": 16.69681287956078,
+              "longitude": 74.25533994879709
+            },
+            {
+              "latitude": 16.696154051202313,
+              "longitude": 74.254909188418
+            },
+            {
+              "latitude": 16.696866118116503,
+              "longitude": 74.25376280998998
+            },
+            {
+              "latitude": 16.69712565586447,
+              "longitude": 74.25220651442606
+            },
+            {
+              "latitude": 16.698410029783872,
+              "longitude": 74.25190776125967
+            }
+          ],
+          "country": "India",
+          "crop": "Maize",
+          "cropEdit": "Model",
+          "date": "2026-10-01T12:38:17.463000",
+          "sowing_date": "2026-08-06",
+          "state": "Maharashtra",
+          "updated_at": "2026-10-14T07:21:05.194000",
+          "created_at": "2026-10-14T07:21:05.194000",
+          "farmerMobile": "9879879879",
+          "orgId": "6acbcc34ba9ce4d1f3fa32fa",
+          "createdBy": "6acf2c83c06849e5e3dd499c",
+          "fieldExecId": "6acf2c83c06849e5e3dd499c",
+          "managerId": "6ac8a6a4c52ba6b0901662ba",
+          "farmerPhoneE164": "+919879879879",
+          "legacyId": "6acf2d611b5bdfbe51fe8723",
+          "attachedAt": "2026-10-14T07:23:36.383000",
+          "source": "attached",
+          "farmNameKey": "test5",
+          "harvest_date": "2026-11-28",
+          "harvest_date_updated_at": "2026-11-28T05:32:36.120000"
+        },
+        {
+          "_id": "6ad88f384bbb6515bad28470",
+          "farm_name": "md-test",
+          "farmNameKey": "md-test",
+          "co-ordinates": [
+            {
+              "latitude": 18.37516525166687,
+              "longitude": 73.86491635809796
+            },
+            {
+              "latitude": 18.374946305848795,
+              "longitude": 73.86474101934073
+            },
+            {
+              "latitude": 18.374105551410196,
+              "longitude": 73.86685431250035
+            },
+            {
+              "latitude": 18.37421718023725,
+              "longitude": 73.8669136053485
+            },
+            {
+              "latitude": 18.37427963134759,
+              "longitude": 73.86700312256994
+            },
+            {
+              "latitude": 18.37516525166687,
+              "longitude": 73.86491635809796
+            }
+          ],
+          "area": 1.596676,
+          "sowing_date": "2026-09-02",
+          "crop": "Maize",
+          "cropEdit": "Model",
+          "farmerName": "Akash Wayal",
+          "farmerMobile": "8888888888",
+          "farmerPhoneE164": "+918888888888",
+          "sowing_type": null,
+          "seed_variety": null,
+          "mobile": "8625920133",
+          "country": "India",
+          "state": "Maharashtra",
+          "city": "Haveli Subdistrict",
+          "orgId": "6acbcc34ba9ce4d1f3fa32fa",
+          "createdBy": "6acbcc34ba9ce4d1f3fa32f9",
+          "createdByRole": "ceo",
+          "fieldExecId": null,
+          "managerId": null,
+          "date": "2026-10-21T10:08:55.463000",
+          "createdAt": "2026-10-21T10:08:55.463000",
+          "analysis": {
+            "stage": "ready",
+            "startedAt": "2026-10-21T10:08:55.463000",
+            "updatedAt": "2026-10-21T12:52:43.391000",
+            "attempts": 1,
+            "error": null
+          }
+        }
+      ]
+    },
+    {
+      "country": "India",
+      "state": "Maharashtra",
+      "crop": "Mustard",
+      "farms": [
+        {
+          "_id": "6acf2df85302dd4cce99033b",
+          "farm_name": "Shweta_Farm1",
+          "mobile": "8483858597",
+          "area": "0.56",
+          "city": "Karvir",
+          "co-ordinates": [
+            {
+              "latitude": 16.61832743904064,
+              "longitude": 74.27576959319379
+            },
+            {
+              "latitude": 16.618334480525945,
+              "longitude": 74.27618477899574
+            },
+            {
+              "latitude": 16.617875609817375,
+              "longitude": 74.2761602842578
+            },
+            {
+              "latitude": 16.61788265132037,
+              "longitude": 74.27572427792884
+            },
+            {
+              "latitude": 16.61832743904064,
+              "longitude": 74.27576959319379
+            }
+          ],
+          "country": "India",
+          "crop": "Mustard",
+          "cropEdit": "User",
+          "date": "2026-02-13T11:27:08.165000",
+          "sowing_date": "2025-12-09",
+          "state": "Maharashtra",
+          "updated_at": "2026-10-14T07:21:05.118000",
+          "created_at": "2026-10-14T07:21:05.118000",
+          "farmerMobile": "9879879879",
+          "orgId": "6acbcc34ba9ce4d1f3fa32fa",
+          "createdBy": "6acf2c83c06849e5e3dd499c",
+          "fieldExecId": "6acf2c83c06849e5e3dd499c",
+          "managerId": "6ac8a6a4c52ba6b0901662ba",
+          "farmerPhoneE164": "+919879879879",
+          "legacyId": "6acf2d611b5bdfbe51fe8720",
+          "attachedAt": "2026-10-14T07:23:36.383000",
+          "source": "attached",
+          "farmNameKey": "shweta_farm1",
+          "analysis": {
+            "error": null,
+            "stage": "ready",
+            "updatedAt": "2026-10-17T11:31:42.635000"
+          },
+          "harvest_date": "2026-11-27",
+          "harvest_date_updated_at": "2026-11-26T08:13:53.668000"
+        }
+      ]
+    },
+    {
+      "country": "India",
+      "state": "Maharashtra",
+      "crop": "Onion",
+      "farms": [
+        {
+          "_id": "6ae17dfcb5c9d0e0545be955",
+          "mobile": "8208965750",
+          "farm_name": "Lahu_Manudhe",
+          "farmerName": "Lahu Manudhe",
+          "farmerMobile": "9325374281",
+          "area": 1.295685440428635,
+          "sowing_date": "2026-08-11",
+          "sowing_type": "TP",
+          "harvest_date": "2026-12-31",
+          "crop": "Onion",
+          "crop_variety": "Panchganga ",
+          "irrigation_type": "Rainfed Farming",
+          "cropEdit": "User",
+          "co-ordinates": [
+            {
+              "latitude": 18.349293411477024,
+              "longitude": 75.8717608722275
+            },
+            {
+              "latitude": 18.34924943329012,
+              "longitude": 75.87184882860132
+            },
+            {
+              "latitude": 18.34907058866337,
+              "longitude": 75.87175500846925
+            },
+            {
+              "latitude": 18.349003155443448,
+              "longitude": 75.87190453430472
+            },
+            {
+              "latitude": 18.348818447058445,
+              "longitude": 75.87182244168916
+            },
+            {
+              "latitude": 18.34859562424479,
+              "longitude": 75.87169930276583
+            },
+            {
+              "latitude": 18.347611193034354,
+              "longitude": 75.87157456635438
+            },
+            {
+              "latitude": 18.34763665160088,
+              "longitude": 75.87130634545301
+            },
+            {
+              "latitude": 18.34870410377249,
+              "longitude": 75.87141491049051
+            },
+            {
+              "latitude": 18.349293411477024,
+              "longitude": 75.8717608722275
+            }
+          ],
+          "city": "Ukkadagaon",
+          "state": "Maharashtra",
+          "country": "India",
+          "date": "2026-09-24T12:54:29.365000",
+          "updated_at": "2026-10-28T02:48:48.438000",
+          "created_at": "2026-10-28T02:48:48.438000",
+          "farmNameKey": "lahu_manudhe",
+          "orgId": "6ae1704557cfb50e0e41d6cf",
+          "createdBy": "6ae1704557cfb50e0e41d6cd",
+          "fieldExecId": "6ae1704557cfb50e0e41d6cd",
+          "managerId": "6ae1704557cfb50e0e41d6cb",
+          "farmerPhoneE164": "+919325374281",
+          "legacyId": "6ae16290b067c4a7e0e88e92",
+          "attachedAt": "2026-10-28T04:45:48.345000",
+          "source": "attached",
+          "analysis": {
+            "error": null,
+            "stage": "ready",
+            "updatedAt": "2026-11-23T06:57:38.826000"
+          }
+        }
+      ]
+    },
+    {
+      "country": "India",
+      "state": "Maharashtra",
+      "crop": "Potato",
+      "farms": [
+        {
+          "_id": "6acf2df85302dd4cce99033a",
+          "farm_name": "SP_Farm2",
+          "mobile": "8483858597",
+          "area": 0.7620721951315067,
+          "city": "Pune",
+          "co-ordinates": [
+            {
+              "latitude": 18.48664674380919,
+              "longitude": 73.85772178974852
+            },
+            {
+              "latitude": 18.486669647720348,
+              "longitude": 73.85843019319162
+            },
+            {
+              "latitude": 18.486410069879128,
+              "longitude": 73.85922714706558
+            },
+            {
+              "latitude": 18.48583238052727,
+              "longitude": 73.85826382571676
+            },
+            {
+              "latitude": 18.48664674380919,
+              "longitude": 73.85772178974852
+            }
+          ],
+          "country": "India",
+          "crop": "Potato",
+          "cropEdit": "User",
+          "date": "2026-10-01T12:28:37.570000",
+          "sowing_date": "2026-08-06",
+          "state": "Maharashtra",
+          "updated_at": "2026-10-14T07:21:05.170000",
+          "created_at": "2026-10-14T07:21:05.170000",
+          "farmerMobile": "9879879879",
+          "orgId": "6acbcc34ba9ce4d1f3fa32fa",
+          "createdBy": "6acf2c83c06849e5e3dd499c",
+          "fieldExecId": "6acf2c83c06849e5e3dd499c",
+          "managerId": "6ac8a6a4c52ba6b0901662ba",
+          "farmerPhoneE164": "+919879879879",
+          "legacyId": "6acf2d611b5bdfbe51fe8722",
+          "attachedAt": "2026-10-14T07:23:36.383000",
+          "source": "attached",
+          "farmNameKey": "sp_farm2",
+          "analysis": {
+            "error": null,
+            "stage": "ready",
+            "updatedAt": "2026-10-21T13:53:41.944000"
+          },
+          "harvest_date": "2026-11-25",
+          "harvest_date_updated_at": "2026-11-26T07:50:37.633000"
+        }
+      ]
+    },
+    {
+      "country": "India",
+      "state": "Maharashtra",
+      "crop": "Rice",
+      "farms": [
+        {
+          "_id": "6b03f06355aca56848952d6a",
+          "farm_name": "Test_farm",
+          "farmNameKey": "test_farm",
+          "co-ordinates": [
+            {
+              "latitude": 18.48367590283283,
+              "longitude": 73.83975352986124
+            },
+            {
+              "latitude": 18.48351860309745,
+              "longitude": 73.84104016632085
+            },
+            {
+              "latitude": 18.482317400354688,
+              "longitude": 73.84089441453477
+            },
+            {
+              "latitude": 18.482522368085554,
+              "longitude": 73.8394268448225
+            },
+            {
+              "latitude": 18.48367590283283,
+              "longitude": 73.83975352986124
+            }
+          ],
+          "area": 4.832986,
+          "sowing_date": "2026-11-11",
+          "harvest_date": "2027-01-29",
+          "crop": "Rice",
+          "cropEdit": "User",
+          "farmerName": "Test",
+          "farmerMobile": "8767879889",
+          "farmerPhoneE164": "+918767879889",
+          "sowing_type": "Direct Sowing",
+          "seed_variety": null,
+          "mobile": "9898979796",
+          "country": "India",
+          "state": "Maharashtra",
+          "city": "Anandnagar",
+          "orgId": "6b03ddc3143ea506c9a6b2be",
+          "createdBy": "6b03ddc3143ea506c9a6b2bd",
+          "createdByRole": "manager",
+          "fieldExecId": null,
+          "managerId": "6b03ddc3143ea506c9a6b2bd",
+          "date": "2026-11-23T07:50:58.736000",
+          "createdAt": "2026-11-23T07:50:58.736000",
+          "analysis": {
+            "stage": "ready",
+            "startedAt": "2026-11-23T07:51:43.521000",
+            "updatedAt": "2026-11-23T07:52:12.410000",
+            "attempts": 1,
+            "error": null
+          }
+        },
+        {
+          "_id": "6acf2df85302dd4cce99033e",
+          "mobile": "8483858597",
+          "farm_name": "Test90",
+          "area": 0.4323843963538102,
+          "city": "Pune",
+          "co-ordinates": [
+            {
+              "latitude": 18.486561674698876,
+              "longitude": 73.85771501678624
+            },
+            {
+              "latitude": 18.486543898442378,
+              "longitude": 73.85824920524169
+            },
+            {
+              "latitude": 18.486022460759386,
+              "longitude": 73.85844288760424
+            },
+            {
+              "latitude": 18.48597505725553,
+              "longitude": 73.85764941469657
+            },
+            {
+              "latitude": 18.486561674698876,
+              "longitude": 73.85771501678624
+            }
+          ],
+          "country": "India",
+          "crop": "Rice",
+          "cropEdit": "Model",
+          "date": "2026-10-13T11:22:33.726000",
+          "sowing_date": "2026-10-03",
+          "state": "Maharashtra",
+          "updated_at": "2026-10-14T07:21:05.217000",
+          "created_at": "2026-10-14T07:21:05.217000",
+          "farmerMobile": "9879879879",
+          "orgId": "6acbcc34ba9ce4d1f3fa32fa",
+          "createdBy": "6acf2c83c06849e5e3dd499c",
+          "fieldExecId": "6acf2c83c06849e5e3dd499c",
+          "managerId": "6ac8a6a4c52ba6b0901662ba",
+          "farmerPhoneE164": "+919879879879",
+          "legacyId": "6acf2d611b5bdfbe51fe8724",
+          "attachedAt": "2026-10-14T07:23:36.383000",
+          "source": "attached",
+          "farmNameKey": "test90",
+          "harvest_date": "2026-11-21",
+          "harvest_date_updated_at": "2026-11-28T05:39:38.681000"
+        }
+      ]
+    },
+    {
+      "country": "India",
+      "state": "Maharashtra",
+      "crop": "Soybean",
+      "farms": [
+        {
+          "_id": "6af8088434ec4615808f2f7e",
+          "mobile": "9911111144",
+          "farm_name": "Ajit_Netake",
+          "farmerName": "Ajit Netake",
+          "farmerMobile": "9370100382",
+          "area": 0.766,
+          "sowing_date": "2026-06-28",
+          "sowing_type": "DS",
+          "harvest_date": null,
+          "crop": "Soybean",
+          "crop_variety": null,
+          "irrigation_type": null,
+          "cropEdit": "User",
+          "co-ordinates": [
+            {
+              "latitude": 18.358344310292374,
+              "longitude": 75.45561722762749
+            },
+            {
+              "latitude": 18.35838279547753,
+              "longitude": 75.45589011154277
+            },
+            {
+              "latitude": 18.357401284085586,
+              "longitude": 75.45581405614371
+            },
+            {
+              "latitude": 18.357399608891477,
+              "longitude": 75.45553786246914
+            },
+            {
+              "latitude": 18.358344310292374,
+              "longitude": 75.45561722762749
+            }
+          ],
+          "city": "Ahilyanagar",
+          "state": "Maharashtra",
+          "country": "India",
+          "date": "2026-09-19T12:36:44.619000",
+          "farmNameKey": "ajit_netake",
+          "orgId": "6af56a8c471b7b4b74d6bce1",
+          "createdBy": "6af6c9d17c8deeb0bb540973",
+          "fieldExecId": "6af6c9d17c8deeb0bb540973",
+          "managerId": "6af56a8c471b7b4b74d6bcde",
+          "farmerPhoneE164": "+919370100382",
+          "legacyId": "6aae81dc0f6b86bd93ca1484",
+          "attachedAt": "2026-11-14T07:06:44.444000",
+          "source": "attached",
+          "created_at": "2026-10-28T02:48:48.367000",
+          "updatedAt": "2026-11-12T09:31:38.451000",
+          "updated_at": "2026-10-28T02:48:48.367000",
+          "analysis": {
+            "error": null,
+            "stage": "ready",
+            "updatedAt": "2026-11-24T12:13:53.082000"
+          }
+        }
+      ]
+    },
+    {
+      "country": "India",
+      "state": "Maharashtra",
+      "crop": "Sugarcane",
+      "farms": [
+        {
+          "_id": "6ae17dfcb5c9d0e0545be951",
+          "mobile": "7972014421",
+          "farm_name": "Baba_Ghodse",
+          "farmerName": "Baba Ghodse",
+          "farmerMobile": "8888315555",
+          "area": 6.284369695109909,
+          "sowing_date": "2026-08-30",
+          "sowing_type": "TP",
+          "crop": "Sugarcane",
+          "cropEdit": "User",
+          "co-ordinates": [
+            {
+              "latitude": 17.851608842489828,
+              "longitude": 75.07538510060287
+            },
+            {
+              "latitude": 17.849054005130974,
+              "longitude": 75.07415603354623
+            },
+            {
+              "latitude": 17.848860598639828,
+              "longitude": 75.07481735896758
+            },
+            {
+              "latitude": 17.850565673538245,
+              "longitude": 75.07604595961124
+            },
+            {
+              "latitude": 17.851608842489828,
+              "longitude": 75.07538510060287
+            }
+          ],
+          "city": "Malshiras",
+          "state": "Maharashtra",
+          "country": "India",
+          "date": "2026-09-04T07:41:42.620000",
+          "updated_at": "2026-10-28T02:49:15.574000",
+          "created_at": "2026-10-28T02:49:15.574000",
+          "farmNameKey": "baba_ghodse",
+          "orgId": "6ae1704557cfb50e0e41d6cf",
+          "createdBy": "6ae1704557cfb50e0e41d6ce",
+          "fieldExecId": "6ae1704557cfb50e0e41d6ce",
+          "managerId": "6ae1704557cfb50e0e41d6cb",
+          "farmerPhoneE164": "+918888315555",
+          "legacyId": "6ae162ab944ac07eb76a2c7b",
+          "attachedAt": "2026-10-28T04:45:48.345000",
+          "source": "attached",
+          "analysis": {
+            "error": null,
+            "stage": "ready",
+            "updatedAt": "2026-11-30T05:19:40.092000"
+          }
+        },
+        {
+          "_id": "6ae17dfcb5c9d0e0545be953",
+          "mobile": "7972014421",
+          "farm_name": "Ganesh_Chaudhary",
+          "farmerName": "Ganesh Chaudhary",
+          "farmerMobile": "7741813115",
+          "area": 2.3558583995723876,
+          "sowing_date": "2026-03-06",
+          "sowing_type": "TP",
+          "crop": "Sugarcane",
+          "cropEdit": "User",
+          "co-ordinates": [
+            {
+              "latitude": 18.02827755520832,
+              "longitude": 75.16910201706658
+            },
+            {
+              "latitude": 18.028182817405156,
+              "longitude": 75.16982946805514
+            },
+            {
+              "latitude": 18.02740799751501,
+              "longitude": 75.16991743887236
+            },
+            {
+              "latitude": 18.027170236959318,
+              "longitude": 75.1698077686525
+            },
+            {
+              "latitude": 18.027296342246995,
+              "longitude": 75.16902081323529
+            },
+            {
+              "latitude": 18.02827755520832,
+              "longitude": 75.16910201706658
+            }
+          ],
+          "city": "Solapur",
+          "state": "Maharashtra",
+          "country": "India",
+          "date": "2026-09-01T06:38:27.215000",
+          "updated_at": "2026-10-28T02:49:15.699000",
+          "created_at": "2026-10-28T02:49:15.699000",
+          "farmNameKey": "ganesh_chaudhary",
+          "orgId": "6ae1704557cfb50e0e41d6cf",
+          "createdBy": "6ae1704557cfb50e0e41d6ce",
+          "fieldExecId": "6ae1704557cfb50e0e41d6ce",
+          "managerId": "6ae1704557cfb50e0e41d6cb",
+          "farmerPhoneE164": "+917741813115",
+          "legacyId": "6ae162ab944ac07eb76a2c7d",
+          "attachedAt": "2026-10-28T04:45:48.345000",
+          "source": "attached",
+          "analysis": {
+            "error": null,
+            "stage": "ready",
+            "updatedAt": "2026-11-30T05:20:02.586000"
+          }
+        },
+        {
+          "_id": "6af5b61a9de1e2147b667c00",
+          "farm_name": "A_farm",
+          "farmNameKey": "a_farm",
+          "co-ordinates": [
+            {
+              "latitude": 19.218461022726643,
+              "longitude": 73.8795178989194
+            },
+            {
+              "latitude": 19.21838846188018,
+              "longitude": 73.88047001706079
+            },
+            {
+              "latitude": 19.217864973984533,
+              "longitude": 73.88038905370823
+            },
+            {
+              "latitude": 19.21800174849284,
+              "longitude": 73.87942783715337
+            },
+            {
+              "latitude": 19.218461022726643,
+              "longitude": 73.8795178989194
+            }
+          ],
+          "area": 1.385136,
+          "sowing_date": "2026-10-01",
+          "harvest_date": null,
+          "crop": "Sugarcane",
+          "cropEdit": "User",
+          "farmerName": "Pramod",
+          "farmerMobile": "8275293038",
+          "farmerPhoneE164": "+918275293038",
+          "sowing_type": "Direct Sowing",
+          "seed_variety": null,
+          "mobile": "8275293038",
+          "country": "India",
+          "state": "Maharashtra",
+          "city": "Junnar",
+          "orgId": "6af5b55865d40b1225057447",
+          "createdBy": "6af5b55865d40b1225057446",
+          "createdByRole": "manager",
+          "fieldExecId": null,
+          "managerId": "6af5b55865d40b1225057446",
+          "date": "2026-11-12T12:50:32.891000",
+          "createdAt": "2026-11-12T12:50:32.891000",
+          "analysis": {
+            "stage": "analyzing",
+            "startedAt": "2026-11-12T12:50:32.891000",
+            "updatedAt": "2026-11-12T12:50:34.470000",
+            "attempts": 0,
+            "error": null
+          }
+        },
+        {
+          "_id": "6ae17dfcb5c9d0e0545be952",
+          "mobile": "7972014421",
+          "farm_name": "Dr_Chantan_Parade",
+          "farmerName": "Dr. Chantan Parade",
+          "farmerMobile": "9970815963",
+          "area": 8.738270573594571,
+          "sowing_date": "2026-08-19",
+          "sowing_type": "TP",
+          "crop": "Sugarcane",
+          "cropEdit": "User",
+          "co-ordinates": [
+            {
+              "latitude": 17.850988830743272,
+              "longitude": 75.08094860261212
+            },
+            {
+              "latitude": 17.85001935650201,
+              "longitude": 75.0822866083313
+            },
+            {
+              "latitude": 17.848565878085484,
+              "longitude": 75.08120592476907
+            },
+            {
+              "latitude": 17.849303622995347,
+              "longitude": 75.07987443938617
+            },
+            {
+              "latitude": 17.850988830743272,
+              "longitude": 75.08094860261212
+            }
+          ],
+          "city": "Malshiras",
+          "state": "Maharashtra",
+          "country": "India",
+          "date": "2026-08-28T11:30:03.458000",
+          "updated_at": "2026-10-28T02:49:15.634000",
+          "created_at": "2026-10-28T02:49:15.634000",
+          "farmNameKey": "dr_chantan_parade",
+          "orgId": "6ae1704557cfb50e0e41d6cf",
+          "createdBy": "6ae1704557cfb50e0e41d6ce",
+          "fieldExecId": "6ae1704557cfb50e0e41d6ce",
+          "managerId": "6ae1704557cfb50e0e41d6cb",
+          "farmerPhoneE164": "+919970815963",
+          "legacyId": "6ae162ab944ac07eb76a2c7c",
+          "attachedAt": "2026-10-28T04:45:48.345000",
+          "source": "attached",
+          "analysis": {
+            "error": null,
+            "stage": "ready",
+            "updatedAt": "2026-11-30T05:19:51.308000"
+          }
+        }
+      ]
+    },
+    {
+      "country": "India",
+      "state": "Maharashtra",
+      "crop": "Wheat",
+      "farms": [
+        {
+          "_id": "6af565429ecadac19e87e09e",
+          "farm_name": "Plot_1",
+          "farmNameKey": "plot_1",
+          "co-ordinates": [
+            {
+              "latitude": 17.079469419030744,
+              "longitude": 74.89186435317106
+            },
+            {
+              "latitude": 17.080424520886595,
+              "longitude": 74.89175901442673
+            },
+            {
+              "latitude": 17.080509463671234,
+              "longitude": 74.89197756423573
+            },
+            {
+              "latitude": 17.080204709947196,
+              "longitude": 74.8920635237383
+            },
+            {
+              "latitude": 17.080284776553185,
+              "longitude": 74.89262156905585
+            },
+            {
+              "latitude": 17.079596759274196,
+              "longitude": 74.89274867069986
+            },
+            {
+              "latitude": 17.079469419030744,
+              "longitude": 74.89186435317106
+            }
+          ],
+          "area": 1.991263,
+          "sowing_date": "2026-08-05",
+          "harvest_date": null,
+          "crop": "Wheat",
+          "cropEdit": "User",
+          "farmerName": "Anand_1",
+          "farmerMobile": "9975093268",
+          "farmerPhoneE164": "+919975093268",
+          "sowing_type": "Transplanting",
+          "seed_variety": null,
+          "mobile": "8625920133",
+          "country": "India",
+          "state": "Maharashtra",
+          "city": "Jakhapur",
+          "orgId": "6acbcc34ba9ce4d1f3fa32fa",
+          "createdBy": "6acbcc34ba9ce4d1f3fa32f9",
+          "createdByRole": "ceo",
+          "fieldExecId": null,
+          "managerId": null,
+          "date": "2026-11-12T07:05:37.116000",
+          "createdAt": "2026-11-12T07:05:37.116000",
+          "analysis": {
+            "stage": "ready",
+            "startedAt": "2026-11-12T07:05:37.116000",
+            "updatedAt": "2026-11-12T07:06:10.294000",
+            "attempts": 0,
+            "error": null
+          }
+        },
+        {
+          "_id": "6af560106e626292650da693",
+          "farm_name": "Anand_1",
+          "farmNameKey": "anand_1",
+          "co-ordinates": [
+            {
+              "latitude": 18.73783190464883,
+              "longitude": 73.99844148984567
+            },
+            {
+              "latitude": 18.73925450951404,
+              "longitude": 73.99859961948502
+            },
+            {
+              "latitude": 18.73973049117329,
+              "longitude": 73.99869562676628
+            },
+            {
+              "latitude": 18.739693054462506,
+              "longitude": 73.99885940389248
+            },
+            {
+              "latitude": 18.737805163847284,
+              "longitude": 73.99859961948499
+            },
+            {
+              "latitude": 18.73783190464883,
+              "longitude": 73.99844148984567
+            }
+          ],
+          "area": 0.996454,
+          "sowing_date": "2026-10-14",
+          "harvest_date": "2027-01-30",
+          "crop": "Wheat",
+          "cropEdit": "User",
+          "farmerName": "Anand_1",
+          "farmerMobile": "9975093267",
+          "farmerPhoneE164": "+919975093267",
+          "sowing_type": "Direct Sowing",
+          "seed_variety": null,
+          "mobile": "8625920133",
+          "country": "India",
+          "state": "Maharashtra",
+          "city": "Khed",
+          "orgId": "6acbcc34ba9ce4d1f3fa32fa",
+          "createdBy": "6acbcc34ba9ce4d1f3fa32f9",
+          "createdByRole": "ceo",
+          "fieldExecId": null,
+          "managerId": null,
+          "date": "2026-11-12T06:43:27.652000",
+          "createdAt": "2026-11-12T06:43:27.652000",
+          "analysis": {
+            "stage": "ready",
+            "startedAt": "2026-11-12T06:43:27.652000",
+            "updatedAt": "2026-11-12T06:44:13.300000",
+            "attempts": 0,
+            "error": null
+          }
+        },
+        {
+          "_id": "6ae18ebeaea43e0e2f2bbb50",
+          "farm_name": "Md_test_12",
+          "farmNameKey": "md_test_12",
+          "co-ordinates": [
+            {
+              "latitude": 18.19222793229082,
+              "longitude": 73.9052102832303
+            },
+            {
+              "latitude": 18.191491946595946,
+              "longitude": 73.9049712054285
+            },
+            {
+              "latitude": 18.19141422027593,
+              "longitude": 73.90536872049285
+            },
+            {
+              "latitude": 18.191343389568686,
+              "longitude": 73.90572558809427
+            },
+            {
+              "latitude": 18.192069852164792,
+              "longitude": 73.90597171616469
+            },
+            {
+              "latitude": 18.19222793229082,
+              "longitude": 73.9052102832303
+            }
+          ],
+          "area": 1.719811,
+          "sowing_date": "2026-02-02",
+          "harvest_date": "2026-10-10",
+          "crop": "Wheat",
+          "cropEdit": "User",
+          "farmerName": "Mayur Dongre",
+          "farmerMobile": "8625920133",
+          "farmerPhoneE164": "+918625920133",
+          "sowing_type": "Direct Sowing",
+          "seed_variety": null,
+          "mobile": "8625920133",
+          "country": "India",
+          "state": "Maharashtra",
+          "city": "Bhor",
+          "orgId": "6acbcc34ba9ce4d1f3fa32fa",
+          "createdBy": "6acbcc34ba9ce4d1f3fa32f9",
+          "createdByRole": "ceo",
+          "fieldExecId": null,
+          "managerId": null,
+          "date": "2026-10-28T05:57:17.251000",
+          "createdAt": "2026-10-28T05:57:17.251000",
+          "analysis": {
+            "stage": "ready",
+            "startedAt": "2026-10-28T05:57:17.251000",
+            "updatedAt": "2026-10-28T05:58:54.331000",
+            "attempts": 0,
+            "error": null
+          },
+          "updatedAt": "2026-10-31T13:10:25.966000"
+        },
+        {
+          "_id": "6ae15e9c6cda6f12befa955a",
+          "farm_name": "ZZ_TEST_CLAUDE_28OCT",
+          "farmNameKey": "zz_test_claude_28oct",
+          "co-ordinates": [
+            {
+              "latitude": 18.368321398787913,
+              "longitude": 74.1185332148537
+            },
+            {
+              "latitude": 18.368321398787913,
+              "longitude": 74.11961222921292
+            },
+            {
+              "latitude": 18.367297356753426,
+              "longitude": 74.11961222921292
+            },
+            {
+              "latitude": 18.367297356753426,
+              "longitude": 74.1185332148537
+            },
+            {
+              "latitude": 18.368321398787913,
+              "longitude": 74.1185332148537
+            }
+          ],
+          "area": 3.211147,
+          "sowing_date": "2026-10-08",
+          "harvest_date": "2026-11-10",
+          "crop": "Wheat",
+          "cropEdit": "User",
+          "farmerName": "Mayur Dongre",
+          "farmerMobile": "8625920133",
+          "farmerPhoneE164": "+918625920133",
+          "sowing_type": "Direct Sowing",
+          "seed_variety": null,
+          "mobile": "8625920133",
+          "country": "India",
+          "state": "Maharashtra",
+          "city": "Pargaon Memane",
+          "orgId": "6acbcc34ba9ce4d1f3fa32fa",
+          "createdBy": "6acbcc34ba9ce4d1f3fa32f9",
+          "createdByRole": "ceo",
+          "fieldExecId": null,
+          "managerId": null,
+          "date": "2026-10-28T02:31:55.254000",
+          "createdAt": "2026-10-28T02:31:55.254000",
+          "analysis": {
+            "stage": "ready",
+            "startedAt": "2026-10-28T02:31:55.254000",
+            "updatedAt": "2026-10-28T02:33:16.248000",
+            "attempts": 0,
+            "error": null
+          },
+          "updatedAt": "2026-11-03T17:36:43.436000"
+        }
+      ]
+    },
+    {
+      "country": "India",
+      "state": "Maharashtra",
+      "crop": "White_Onion",
+      "farms": [
+        {
+          "_id": "6b0d686dbc7ed55bd48e01f2",
+          "farm_name": "Test_Farm",
+          "farmNameKey": "test_farm",
+          "co-ordinates": [
+            {
+              "latitude": 18.483945077731832,
+              "longitude": 73.86427290645045
+            },
+            {
+              "latitude": 18.48393871712875,
+              "longitude": 73.86525206691272
+            },
+            {
+              "latitude": 18.482692034341753,
+              "longitude": 73.86413877488047
+            },
+            {
+              "latitude": 18.483945077731832,
+              "longitude": 73.86427290645045
+            }
+          ],
+          "area": 1.782852,
+          "sowing_date": "2026-11-07",
+          "harvest_date": "2026-12-17",
+          "crop": "White_Onion",
+          "cropEdit": "User",
+          "farmerName": "Test",
+          "farmerMobile": "8789878989",
+          "farmerPhoneE164": "+918789878989",
+          "sowing_type": "Direct Sowing",
+          "seed_variety": null,
+          "mobile": "9502259868",
+          "country": "India",
+          "state": "Maharashtra",
+          "city": "Pune",
+          "orgId": "6ae1c40357082837c16b0827",
+          "createdBy": "6ae1c40357082837c16b0826",
+          "createdByRole": "ceo",
+          "fieldExecId": null,
+          "managerId": null,
+          "date": "2026-11-30T12:13:31.591000",
+          "createdAt": "2026-11-30T12:13:31.591000",
+          "analysis": {
+            "stage": "ready",
+            "startedAt": "2026-11-30T12:13:31.591000",
+            "updatedAt": "2026-11-30T12:14:10.879000",
+            "attempts": 0,
+            "error": null
+          }
+        },
+        {
+          "_id": "6b016f162981f0a1d131fbe3",
+          "farm_name": "test_lstm",
+          "farmNameKey": "test_lstm",
+          "co-ordinates": [
+            {
+              "latitude": 18.42645657122064,
+              "longitude": 73.63846061816909
+            },
+            {
+              "latitude": 18.42650350999122,
+              "longitude": 73.63928975715348
+            },
+            {
+              "latitude": 18.426144185282865,
+              "longitude": 73.63938017766128
+            },
+            {
+              "latitude": 18.425993661649578,
+              "longitude": 73.6388316795268
+            },
+            {
+              "latitude": 18.426212165690714,
+              "longitude": 73.63831731019644
+            },
+            {
+              "latitude": 18.426275290331276,
+              "longitude": 73.63829854367651
+            },
+            {
+              "latitude": 18.42645657122064,
+              "longitude": 73.63846061816909
+            }
+          ],
+          "area": 1.136774,
+          "sowing_date": "2025-11-15",
+          "harvest_date": "2026-04-15",
+          "crop": "White_Onion",
+          "cropEdit": "Model",
+          "farmerName": "lstm",
+          "farmerMobile": "9911111122",
+          "farmerPhoneE164": "+919911111122",
+          "sowing_type": "Direct Sowing",
+          "seed_variety": null,
+          "mobile": "9911111199",
+          "country": "India",
+          "state": "Maharashtra",
+          "city": "Mulshi Subdistrict",
+          "orgId": "6af56a8c471b7b4b74d6bce1",
+          "createdBy": "6af56a8c471b7b4b74d6bcde",
+          "createdByRole": "manager",
+          "fieldExecId": null,
+          "managerId": "6af56a8c471b7b4b74d6bcde",
+          "date": "2026-11-21T10:14:45.091000",
+          "createdAt": "2026-11-21T10:14:45.091000",
+          "analysis": {
+            "stage": "ready",
+            "startedAt": "2026-11-21T10:14:45.091000",
+            "updatedAt": "2026-11-21T10:34:13.136000",
+            "attempts": 0,
+            "error": null
+          }
+        },
+        {
+          "_id": "6afea0cd3c087e9d90a9f3af",
+          "farm_name": "farm-test",
+          "farmNameKey": "farm-test",
+          "co-ordinates": [
+            {
+              "latitude": 18.334396909944374,
+              "longitude": 74.01437729611274
+            },
+            {
+              "latitude": 18.33240054499474,
+              "longitude": 74.01400416294578
+            },
+            {
+              "latitude": 18.332336145729116,
+              "longitude": 74.01467410658785
+            },
+            {
+              "latitude": 18.334404959755915,
+              "longitude": 74.01503027915905
+            },
+            {
+              "latitude": 18.334396909944374,
+              "longitude": 74.01437729611274
+            }
+          ],
+          "area": 3.937888,
+          "sowing_date": "2026-10-01",
+          "harvest_date": null,
+          "crop": "White_Onion",
+          "cropEdit": "User",
+          "farmerName": "farm-test",
+          "farmerMobile": "8888888888",
+          "farmerPhoneE164": "+918888888888",
+          "sowing_type": "Direct Sowing",
+          "seed_variety": null,
+          "mobile": "9911111144",
+          "country": "India",
+          "state": "Maharashtra",
+          "city": "Saswad",
+          "orgId": "6af56a8c471b7b4b74d6bce1",
+          "createdBy": "6af6c9d17c8deeb0bb540973",
+          "createdByRole": "field_executive",
+          "fieldExecId": "6af6c9d17c8deeb0bb540973",
+          "managerId": "6af56a8c471b7b4b74d6bcde",
+          "date": "2026-11-19T07:10:04.671000",
+          "createdAt": "2026-11-19T07:10:04.671000",
+          "analysis": {
+            "stage": "ready",
+            "startedAt": "2026-11-19T07:10:04.671000",
+            "updatedAt": "2026-11-25T06:12:56.544000",
+            "attempts": 0,
+            "error": null
+          }
+        }
+      ]
+    },
+    {
+      "country": "India",
+      "state": "Punjab",
+      "crop": "Rice",
+      "farms": [
+        {
+          "_id": "6ad618b0c23210bdb5321e0f",
+          "farm_name": "Amarjit_Singh",
+          "farmerName": "Amarjit Singh",
+          "mobile": "8625920134",
+          "farmerMobile": "9814430821",
+          "area": 1.2645517363528302,
+          "sowing_date": "2026-07-20",
+          "sowing_type": "TP",
+          "crop": "Rice",
+          "cropEdit": "User",
+          "co-ordinates": [
+            {
+              "latitude": 30.64108595162282,
+              "longitude": 76.5881147074276
+            },
+            {
+              "latitude": 30.642607489827768,
+              "longitude": 76.58819398190315
+            },
+            {
+              "latitude": 30.642630566565533,
+              "longitude": 76.58850019851137
+            },
+            {
+              "latitude": 30.641221337390032,
+              "longitude": 76.58847154661032
+            },
+            {
+              "latitude": 30.64108595162282,
+              "longitude": 76.5881147074276
+            }
+          ],
+          "city": "Fatehgarh Sahib",
+          "state": "Punjab",
+          "country": "India",
+          "date": "2026-08-11T06:26:35.031000",
+          "farmNameKey": "amarjit_singh",
+          "orgId": "6acbcc34ba9ce4d1f3fa32fa",
+          "createdBy": "6ac8a6a4c52ba6b0901662ba",
+          "fieldExecId": null,
+          "managerId": "6ac8a6a4c52ba6b0901662ba",
+          "farmerPhoneE164": "+919814430821",
+          "legacyId": "6a7ac09b6627131c064c58fb",
+          "attachedAt": "2026-10-19T13:18:40.299000",
+          "source": "attached",
+          "analysis": {
+            "error": null,
+            "stage": "ready",
+            "updatedAt": "2026-10-19T13:40:34.613000"
+          }
+        },
+        {
+          "_id": "6ad618b0c23210bdb5321e11",
+          "farm_name": "Gurlal_Singh",
+          "farmerName": "Gurlal Singh",
+          "mobile": "8625920134",
+          "farmerMobile": 8837790890.0,
+          "area": 1.3733375553720188,
+          "sowing_date": "2026-06-23",
+          "sowing_type": "TP",
+          "crop": "Rice",
+          "cropEdit": "User",
+          "co-ordinates": [
+            {
+              "latitude": 30.67706415280969,
+              "longitude": 76.54990821625937
+            },
+            {
+              "latitude": 30.67757627248538,
+              "longitude": 76.54993507736535
+            },
+            {
+              "latitude": 30.67765624363122,
+              "longitude": 76.55069793277536
+            },
+            {
+              "latitude": 30.67746708278247,
+              "longitude": 76.55073016610253
+            },
+            {
+              "latitude": 30.677092988449175,
+              "longitude": 76.55118143276505
+            },
+            {
+              "latitude": 30.67706415280969,
+              "longitude": 76.54990821625937
+            }
+          ],
+          "city": "Fatehgarh Sahib",
+          "state": "Punjab",
+          "country": "India",
+          "date": "2026-08-10T10:03:04.544000",
+          "farmNameKey": "gurlal_singh",
+          "orgId": "6acbcc34ba9ce4d1f3fa32fa",
+          "createdBy": "6ac8a6a4c52ba6b0901662ba",
+          "fieldExecId": null,
+          "managerId": "6ac8a6a4c52ba6b0901662ba",
+          "farmerPhoneE164": "+918837790890",
+          "legacyId": "6a79a6f1b22c8186d38632e7",
+          "attachedAt": "2026-10-19T13:18:40.299000",
+          "source": "attached",
+          "analysis": {
+            "error": null,
+            "stage": "ready",
+            "updatedAt": "2026-10-19T13:46:55.057000"
+          }
+        },
+        {
+          "_id": "6ad618b0c23210bdb5321e10",
+          "farm_name": "Avtar_Singh",
+          "farmerName": "Avtar Singh",
+          "mobile": "8625920134",
+          "farmerMobile": 9569151002.0,
+          "area": 1.1892437568662273,
+          "sowing_date": "2026-06-20",
+          "sowing_type": "TP",
+          "crop": "Rice",
+          "cropEdit": "User",
+          "co-ordinates": [
+            {
+              "latitude": 30.67508600753136,
+              "longitude": 76.51699803741808
+            },
+            {
+              "latitude": 30.675039869545383,
+              "longitude": 76.51766956506772
+            },
+            {
+              "latitude": 30.674429692608232,
+              "longitude": 76.51759891950671
+            },
+            {
+              "latitude": 30.674452761749688,
+              "longitude": 76.51690590297228
+            },
+            {
+              "latitude": 30.674909529616013,
+              "longitude": 76.51689017646706
+            },
+            {
+              "latitude": 30.67508600753136,
+              "longitude": 76.51699803741808
+            }
+          ],
+          "city": "Fatehgarh Sahib",
+          "state": "Punjab",
+          "country": "India",
+          "date": "2026-08-10T09:59:15.051000",
+          "farmNameKey": "avtar_singh",
+          "orgId": "6acbcc34ba9ce4d1f3fa32fa",
+          "createdBy": "6ac8a6a4c52ba6b0901662ba",
+          "fieldExecId": null,
+          "managerId": "6ac8a6a4c52ba6b0901662ba",
+          "farmerPhoneE164": "+919569151002",
+          "legacyId": "6a79a6f1b22c8186d38632e5",
+          "attachedAt": "2026-10-19T13:18:40.299000",
+          "source": "attached",
+          "analysis": {
+            "error": null,
+            "stage": "ready",
+            "updatedAt": "2026-10-19T13:43:35.474000"
+          }
+        },
+        {
+          "_id": "6ad618b0c23210bdb5321e12",
+          "farm_name": "Gurpreet_Singh",
+          "farmerName": "Gurpreet Singh",
+          "mobile": "8625920134",
+          "farmerMobile": 7888303867.0,
+          "area": 1.9734103629180912,
+          "sowing_date": "2026-06-01",
+          "sowing_type": "DS",
+          "crop": "Rice",
+          "cropEdit": "User",
+          "co-ordinates": [
+            {
+              "latitude": 30.68770276606415,
+              "longitude": 76.52855699180749
+            },
+            {
+              "latitude": 30.687942651892396,
+              "longitude": 76.52834210295956
+            },
+            {
+              "latitude": 30.688274800516727,
+              "longitude": 76.52905123615761
+            },
+            {
+              "latitude": 30.687103048885806,
+              "longitude": 76.5301364248394
+            },
+            {
+              "latitude": 30.68708459599045,
+              "longitude": 76.5298033471252
+            },
+            {
+              "latitude": 30.687416747566818,
+              "longitude": 76.52913719169675
+            },
+            {
+              "latitude": 30.68768431328344,
+              "longitude": 76.52916942502394
+            },
+            {
+              "latitude": 30.68770276606415,
+              "longitude": 76.52855699180749
+            }
+          ],
+          "city": "Fatehgarh Sahib",
+          "state": "Punjab",
+          "country": "India",
+          "date": "2026-08-10T09:59:15.051000",
+          "farmNameKey": "gurpreet_singh",
+          "orgId": "6acbcc34ba9ce4d1f3fa32fa",
+          "createdBy": "6ac8a6a4c52ba6b0901662ba",
+          "fieldExecId": null,
+          "managerId": "6ac8a6a4c52ba6b0901662ba",
+          "farmerPhoneE164": "+917888303867",
+          "legacyId": "6a79a6f1b22c8186d38632e4",
+          "attachedAt": "2026-10-19T13:18:40.299000",
+          "source": "attached",
+          "analysis": {
+            "error": null,
+            "stage": "ready",
+            "updatedAt": "2026-10-19T13:50:37.038000"
+          }
+        }
+      ]
+    },
+    {
+      "country": "India",
+      "state": "Rajasthan",
+      "crop": "Wheat",
+      "farms": [
+        {
+          "_id": "6ae0a6a85ea4dc491f879b8f",
+          "farm_name": "Test_by_lalchand",
+          "farmNameKey": "test_by_lalchand",
+          "co-ordinates": [
+            {
+              "latitude": 27.22025413499007,
+              "longitude": 75.6828013626498
+            },
+            {
+              "latitude": 27.220217789581767,
+              "longitude": 75.6839784692229
+            },
+            {
+              "latitude": 27.219040191931853,
+              "longitude": 75.68410108449064
+            },
+            {
+              "latitude": 27.21906199940915,
+              "longitude": 75.68284223440571
+            },
+            {
+              "latitude": 27.22025413499007,
+              "longitude": 75.6828013626498
+            }
+          ],
+          "area": 3.923253,
+          "sowing_date": "2026-12-12",
+          "harvest_date": null,
+          "crop": "Wheat",
+          "cropEdit": "User",
+          "farmerName": "Mayur Dongre",
+          "farmerMobile": "8625920133",
+          "farmerPhoneE164": "+918625920133",
+          "sowing_type": "Direct Sowing",
+          "seed_variety": null,
+          "mobile": "8625920133",
+          "country": "India",
+          "state": "Rajasthan",
+          "city": "Loharwara",
+          "orgId": "6acbcc34ba9ce4d1f3fa32fa",
+          "createdBy": "6acbcc34ba9ce4d1f3fa32f9",
+          "createdByRole": "ceo",
+          "fieldExecId": null,
+          "managerId": null,
+          "date": "2026-10-27T13:27:02.746000",
+          "createdAt": "2026-10-27T13:27:02.746000",
+          "analysis": {
+            "stage": "analyzing",
+            "startedAt": "2026-10-27T13:27:02.746000",
+            "updatedAt": "2026-10-27T13:27:04.524000",
+            "attempts": 0,
+            "error": null
+          }
+        }
+      ]
+    },
+    {
+      "country": "India",
+      "state": "Tamil Nadu",
+      "crop": "Banana",
+      "farms": [
+        {
+          "_id": "6ae1e479c825af2101c4259d",
+          "mobile": "8199935227",
+          "farm_name": "Ananthi_1",
+          "farmerName": "Ananthi",
+          "farmerMobile": "9751314823",
+          "area": 1.4027356883598456,
+          "sowing_date": "2025-04-10",
+          "sowing_type": "DS",
+          "harvest_date": "2027-03-31",
+          "crop": "Banana",
+          "crop_variety": "Red Banana",
+          "irrigation_type": null,
+          "cropEdit": "User",
+          "co-ordinates": [
+            {
+              "latitude": 8.634512393298072,
+              "longitude": 78.03248927352425
+            },
+            {
+              "latitude": 8.634199077189198,
+              "longitude": 78.03324741973876
+            },
+            {
+              "latitude": 8.633775485917122,
+              "longitude": 78.03308112039714
+            },
+            {
+              "latitude": 8.633717461713896,
+              "longitude": 78.03240803963973
+            },
+            {
+              "latitude": 8.634042397251953,
+              "longitude": 78.03235775199694
+            },
+            {
+              "latitude": 8.634104289735394,
+              "longitude": 78.03245445900231
+            },
+            {
+              "latitude": 8.634512393298072,
+              "longitude": 78.03248927352425
+            }
+          ],
+          "city": "Kottarakuruchi",
+          "state": "Tamil Nadu",
+          "country": "India",
+          "date": "2026-09-24T12:29:00.651000",
+          "farmNameKey": "ananthi_1",
+          "orgId": "6ae1c4c157082837c16b082d",
+          "createdBy": "6ae1c4c157082837c16b082c",
+          "fieldExecId": null,
+          "managerId": null,
+          "farmerPhoneE164": "+919751314823",
+          "legacyId": "6ab5178cf9c1540d24f23ead",
+          "attachedAt": "2026-10-28T12:03:05.873000",
+          "source": "attached"
+        }
+      ]
+    },
+    {
+      "country": "India",
+      "state": "Tamil Nadu",
+      "crop": "Groundnut",
+      "farms": [
+        {
+          "_id": "6ae1e479c825af2101c4259f",
+          "mobile": "8199935227",
+          "farm_name": "Jaganathan_Pazhamalai_2",
+          "farmerName": "Jaganathan Pazhamalai",
+          "farmerMobile": "9655448071",
+          "area": 2.973970383796859,
+          "sowing_date": "2026-06-10",
+          "sowing_type": "DS",
+          "harvest_date": "2026-09-24",
+          "crop": "Groundnut",
+          "crop_variety": "G5",
+          "irrigation_type": null,
+          "cropEdit": "User",
+          "co-ordinates": [
+            {
+              "latitude": 11.739760477653785,
+              "longitude": 79.24316683790332
+            },
+            {
+              "latitude": 11.740058581337449,
+              "longitude": 79.24417707816463
+            },
+            {
+              "latitude": 11.74039532809122,
+              "longitude": 79.24401422522632
+            },
+            {
+              "latitude": 11.740809275806933,
+              "longitude": 79.24395357278917
+            },
+            {
+              "latitude": 11.740771626221406,
+              "longitude": 79.24276384588653
+            },
+            {
+              "latitude": 11.739760477653785,
+              "longitude": 79.24316683790332
+            }
+          ],
+          "city": "Eamam",
+          "state": "Tamil Nadu",
+          "country": "India",
+          "date": "2026-09-24T12:29:00.650000",
+          "farmNameKey": "jaganathan_pazhamalai_2",
+          "orgId": "6ae1c4c157082837c16b082d",
+          "createdBy": "6ae1c4c157082837c16b082c",
+          "fieldExecId": null,
+          "managerId": null,
+          "farmerPhoneE164": "+919655448071",
+          "legacyId": "6ab5178cf9c1540d24f23eac",
+          "attachedAt": "2026-10-28T12:03:05.873000",
+          "source": "attached"
+        }
+      ]
+    },
+    {
+      "country": "India",
+      "state": "Tamil Nadu",
+      "crop": "Sugarcane",
+      "farms": [
+        {
+          "_id": "6ae1e479c825af2101c4259e",
+          "mobile": "8199935227",
+          "farm_name": "Jaganathan_Pazhamalai",
+          "farmerName": "Jaganathan Pazhamalai",
+          "farmerMobile": "9655448071",
+          "area": 2.0034624359245234,
+          "sowing_date": "2026-01-08",
+          "sowing_type": "DS",
+          "harvest_date": "2026-09-30",
+          "crop": "Sugarcane",
+          "crop_variety": "Rose bread",
+          "irrigation_type": null,
+          "cropEdit": "User",
+          "co-ordinates": [
+            {
+              "latitude": 11.740727185072156,
+              "longitude": 79.24421435922764
+            },
+            {
+              "latitude": 11.740859675599873,
+              "longitude": 79.24496461035172
+            },
+            {
+              "latitude": 11.741620680143955,
+              "longitude": 79.24494641900803
+            },
+            {
+              "latitude": 11.741779282749626,
+              "longitude": 79.24421300218702
+            },
+            {
+              "latitude": 11.740727185072156,
+              "longitude": 79.24421435922764
+            }
+          ],
+          "city": "Eamam",
+          "state": "Tamil Nadu",
+          "country": "India",
+          "date": "2026-09-24T12:29:00.649000",
+          "farmNameKey": "jaganathan_pazhamalai",
+          "orgId": "6ae1c4c157082837c16b082d",
+          "createdBy": "6ae1c4c157082837c16b082c",
+          "fieldExecId": null,
+          "managerId": null,
+          "farmerPhoneE164": "+919655448071",
+          "legacyId": "6ab5178cf9c1540d24f23eab",
+          "attachedAt": "2026-10-28T12:03:05.873000",
+          "source": "attached"
+        }
+      ]
+    },
+    {
+      "country": "India",
+      "state": "Telangana",
+      "crop": "Banana",
+      "farms": [
+        {
+          "_id": "6af8088434ec4615808f2f88",
+          "mobile": "9911111144",
+          "farm_name": "Ravi_Mahajan",
+          "farmerName": "Ravi Bhau Mahajan ",
+          "farmerMobile": "9420600260",
+          "area": 1.4281985756960054,
+          "sowing_date": "2026-06-25",
+          "sowing_type": "Transplanting",
+          "harvest_date": "2027-05-20",
+          "crop": "Banana",
+          "crop_variety": "G9",
+          "irrigation_type": null,
+          "cropEdit": "User",
+          "co-ordinates": [
+            {
+              "latitude": 21.117671789596102,
+              "longitude": 75.87205546447765
+            },
+            {
+              "latitude": 21.117468662976744,
+              "longitude": 75.87246915811181
+            },
+            {
+              "latitude": 21.11711338917891,
+              "longitude": 75.87239398417151
+            },
+            {
+              "latitude": 21.116662316118237,
+              "longitude": 75.87232413888114
+            },
+            {
+              "latitude": 21.116378944676942,
+              "longitude": 75.8722827297265
+            },
+            {
+              "latitude": 21.116456826824276,
+              "longitude": 75.87185671269751
+            },
+            {
+              "latitude": 21.117671789596102,
+              "longitude": 75.87205546447765
+            }
+          ],
+          "city": "Salvapur",
+          "state": "Telangana",
+          "country": "India",
+          "date": "2026-11-03T06:18:47.222000",
+          "legacyMobile": "9422220158",
+          "farmNameKey": "ravi_mahajan",
+          "orgId": "6af56a8c471b7b4b74d6bce1",
+          "createdBy": "6af6c9d17c8deeb0bb540973",
+          "fieldExecId": "6af6c9d17c8deeb0bb540973",
+          "managerId": "6af56a8c471b7b4b74d6bcde",
+          "farmerPhoneE164": "+919420600260",
+          "legacyId": "6ae97cc7b18ceb443b8f86b8",
+          "attachedAt": "2026-11-14T07:06:44.444000",
+          "source": "attached",
+          "analysis": {
+            "error": null,
+            "stage": "ready",
+            "updatedAt": "2026-11-24T16:25:49.479000"
+          }
+        }
+      ]
+    },
+    {
+      "country": "India",
+      "state": "Telangana",
+      "crop": "Cotton",
+      "farms": [
+        {
+          "_id": "6b069dba0e897215d1a6d181",
+          "farm_name": "Vangapally_Bhaskar",
+          "farmerName": "Vangapally Bhaskar ",
+          "farmerMobile": "9989356437",
+          "area": 1.1787262268664138,
+          "sowing_date": "2026-07-20",
+          "sowing_type": "Direct Sowing",
+          "harvest_date": "2026-12-25",
+          "crop": "Cotton",
+          "crop_variety": "Thulasi ",
+          "irrigation_type": "Rainfed Farming",
+          "cropEdit": "User",
+          "co-ordinates": [
+            {
+              "latitude": 17.539761149545797,
+              "longitude": 79.05239241756613
+            },
+            {
+              "latitude": 17.54037793879256,
+              "longitude": 79.05261815275473
+            },
+            {
+              "latitude": 17.54012798099454,
+              "longitude": 79.05332931933629
+            },
+            {
+              "latitude": 17.539774278343838,
+              "longitude": 79.05312341960203
+            },
+            {
+              "latitude": 17.539787928551316,
+              "longitude": 79.05308178646922
+            },
+            {
+              "latitude": 17.53975243801187,
+              "longitude": 79.05301217041108
+            },
+            {
+              "latitude": 17.539819801727532,
+              "longitude": 79.05283037610401
+            },
+            {
+              "latitude": 17.539846706739763,
+              "longitude": 79.05273889906243
+            },
+            {
+              "latitude": 17.53975522969818,
+              "longitude": 79.05270123204531
+            },
+            {
+              "latitude": 17.53968168933142,
+              "longitude": 79.0528411381089
+            },
+            {
+              "latitude": 17.539563307277607,
+              "longitude": 79.05280705842674
+            },
+            {
+              "latitude": 17.539761149545797,
+              "longitude": 79.05239241756613
+            }
+          ],
+          "city": "Motakondur",
+          "state": "Telangana",
+          "country": "India",
+          "date": "2026-11-18T12:42:01.536000",
+          "legacyMobile": "7997874346",
+          "farmNameKey": "vangapally_bhaskar",
+          "source": "attached",
+          "mobile": "9911111122",
+          "orgId": "6af56a8c471b7b4b74d6bce1",
+          "createdBy": "6af56a8c471b7b4b74d6bcdf",
+          "fieldExecId": "6af56a8c471b7b4b74d6bcdf",
+          "managerId": "6af56a8c471b7b4b74d6bcde",
+          "farmerPhoneE164": "+919989356437",
+          "legacyId": "6afd9f295133692df941b814",
+          "attachedAt": "2026-11-25T08:35:06.835000",
+          "analysis": {
+            "error": null,
+            "stage": "ready",
+            "updatedAt": "2026-11-30T10:11:37.260000"
+          },
+          "state_as_stored": "Gujarat"
+        },
+        {
+          "_id": "6b069dba0e897215d1a6d12d",
+          "farm_name": "Bollu_Ailaiah_1",
+          "farmerName": "bollu ailaiah ",
+          "farmerMobile": "9963042659",
+          "area": 1.9004569542094425,
+          "sowing_date": "2026-07-15",
+          "sowing_type": "Direct Sowing",
+          "harvest_date": "2026-12-10",
+          "crop": "Cotton",
+          "crop_variety": "bt gold ",
+          "irrigation_type": "Rainfed Farming",
+          "cropEdit": "User",
+          "co-ordinates": [
+            {
+              "latitude": 17.8025628196432,
+              "longitude": 78.87933233773367
+            },
+            {
+              "latitude": 17.801894841302857,
+              "longitude": 78.87874377968821
+            },
+            {
+              "latitude": 17.80186290226246,
+              "longitude": 78.87857180023991
+            },
+            {
+              "latitude": 17.801950925837033,
+              "longitude": 78.87837794040755
+            },
+            {
+              "latitude": 17.802031689528036,
+              "longitude": 78.87829140788148
+            },
+            {
+              "latitude": 17.80228167238114,
+              "longitude": 78.8780760380388
+            },
+            {
+              "latitude": 17.802313421771593,
+              "longitude": 78.87812654413847
+            },
+            {
+              "latitude": 17.80271231548698,
+              "longitude": 78.87802480201672
+            },
+            {
+              "latitude": 17.80274622952756,
+              "longitude": 78.8780813254177
+            },
+            {
+              "latitude": 17.802641257497193,
+              "longitude": 78.87820083203688
+            },
+            {
+              "latitude": 17.802696165943846,
+              "longitude": 78.87832195361038
+            },
+            {
+              "latitude": 17.802614698136438,
+              "longitude": 78.87864243465619
+            },
+            {
+              "latitude": 17.8025628196432,
+              "longitude": 78.87933233773367
+            }
+          ],
+          "city": "Salvapur",
+          "state": "Telangana",
+          "country": "India",
+          "date": "2026-11-12T07:25:50.601000",
+          "legacyMobile": "7997874346",
+          "farmNameKey": "bollu_ailaiah_1",
+          "source": "attached",
+          "mobile": "9911111122",
+          "orgId": "6af56a8c471b7b4b74d6bce1",
+          "createdBy": "6af56a8c471b7b4b74d6bcdf",
+          "fieldExecId": "6af56a8c471b7b4b74d6bcdf",
+          "managerId": "6af56a8c471b7b4b74d6bcde",
+          "farmerPhoneE164": "+919963042659",
+          "legacyId": "6af58db3d8941b54336b8513",
+          "attachedAt": "2026-11-25T08:35:06.827000",
+          "analysis": {
+            "error": null,
+            "stage": "ready",
+            "updatedAt": "2026-11-30T09:36:57.878000"
+          }
+        },
+        {
+          "_id": "6ae1e149ce637825b9fa8902",
+          "farmerName": "Thallapalli Kanakaiah",
+          "farm_name": "Thallapalli_Kanakaiah",
+          "mobile": "9502259868",
+          "crop": "Cotton",
+          "sowing_type": "DS",
+          "sowing_date": "2026-06-28",
+          "harvest_date": "2026-12-10",
+          "expected_yield": "9",
+          "seed_rate": "1.8",
+          "crop_variety_name": "Nuziveedu",
+          "crop_type": "Irrigated Farming",
+          "farmerMobile": 8374701277.0,
+          "area": 2.29,
+          "date": "2026-06-12T08:08:12.873000",
+          "city": "Ankireddypally",
+          "country": "India",
+          "state": "Telangana",
+          "farmNameKey": "thallapalli_kanakaiah",
+          "orgId": "6ae1c40357082837c16b0827",
+          "createdBy": "6ae1c40357082837c16b0826",
+          "fieldExecId": null,
+          "managerId": null,
+          "farmerPhoneE164": "+918374701277",
+          "legacyId": "6a44beb1f69e65d898363860",
+          "attachedAt": "2026-10-28T11:49:29.157000",
+          "source": "attached",
+          "co-ordinates": [
+            {
+              "latitude": 17.993585183053824,
+              "longitude": 78.91908875517238
+            },
+            {
+              "latitude": 17.993790382506315,
+              "longitude": 78.91910675512436
+            },
+            {
+              "latitude": 17.993527583207506,
+              "longitude": 78.92059715114776
+            },
+            {
+              "latitude": 17.99345918339001,
+              "longitude": 78.92058275118617
+            },
+            {
+              "latitude": 17.993401583543694,
+              "longitude": 78.92088155038891
+            },
+            {
+              "latitude": 17.99308838437936,
+              "longitude": 78.92196874748811
+            },
+            {
+              "latitude": 17.992821985090153,
+              "longitude": 78.92181754789154
+            },
+            {
+              "latitude": 17.993257583927907,
+              "longitude": 78.92037395174327
+            },
+            {
+              "latitude": 17.993585183053824,
+              "longitude": 78.91908875517238
+            }
+          ],
+          "analysis": {
+            "error": null,
+            "stage": "ready",
+            "updatedAt": "2026-11-12T11:20:27.285000"
+          }
+        },
+        {
+          "_id": "6ae1e149ce637825b9fa88d8",
+          "farmerName": "Manda Ilaiah",
+          "farm_name": "Manda_Ilaiah",
+          "mobile": "9502259868",
+          "crop": "Cotton",
+          "sowing_type": "DS",
+          "sowing_date": "2026-06-16",
+          "harvest_date": "2026-12-24",
+          "expected_yield": "2",
+          "seed_rate": "901",
+          "crop_variety_name": "Nath seed Saketh",
+          "crop_type": "Irrigated Farming",
+          "farmerMobile": 9949609426.0,
+          "area": 1.82,
+          "date": "2026-06-12T08:08:14.041000",
+          "city": "RavindraNagar",
+          "country": "India",
+          "state": "Telangana",
+          "farmNameKey": "manda_ilaiah",
+          "orgId": "6ae1c40357082837c16b0827",
+          "createdBy": "6ae1c40357082837c16b0826",
+          "fieldExecId": null,
+          "managerId": null,
+          "farmerPhoneE164": "+919949609426",
+          "legacyId": "6a44beb3f69e65d898363896",
+          "attachedAt": "2026-10-28T11:49:29.157000",
+          "source": "attached",
+          "co-ordinates": [
+            {
+              "latitude": 17.985374220210968,
+              "longitude": 78.88016740282174
+            },
+            {
+              "latitude": 17.985265785238578,
+              "longitude": 78.88066929849712
+            },
+            {
+              "latitude": 17.98491868300833,
+              "longitude": 78.88046008619396
+            },
+            {
+              "latitude": 17.984849525523064,
+              "longitude": 78.87891965803864
+            },
+            {
+              "latitude": 17.985319060145272,
+              "longitude": 78.8789892187234
+            },
+            {
+              "latitude": 17.985192981404126,
+              "longitude": 78.88013697002214
+            },
+            {
+              "latitude": 17.985374220210968,
+              "longitude": 78.88016740282174
+            }
+          ],
+          "analysis": {
+            "error": null,
+            "stage": "ready",
+            "updatedAt": "2026-11-12T11:13:05.489000"
+          }
+        }
+      ]
+    },
+    {
+      "country": "India",
+      "state": "Telangana",
+      "crop": "Maize",
+      "farms": [
+        {
+          "_id": "6ae1e149ce637825b9fa88fd",
+          "farmerName": "Shembagari balamallu",
+          "farm_name": "Shembagari_Balamallu",
+          "mobile": "9502259868",
+          "crop": "Maize",
+          "sowing_type": "DS",
+          "sowing_date": "2026-07-08",
+          "harvest_date": "2026-11-03",
+          "expected_yield": "20",
+          "seed_rate": "15",
+          "crop_variety_name": "Adventa",
+          "crop_type": "Irrigated Farming",
+          "farmerMobile": 9704062122.0,
+          "area": 1.75,
+          "date": "2026-06-12T08:08:12.981000",
+          "city": "Ghanapur",
+          "country": "India",
+          "state": "Telangana",
+          "farmNameKey": "shembagari_balamallu",
+          "orgId": "6ae1c40357082837c16b0827",
+          "createdBy": "6ae1c40357082837c16b0826",
+          "fieldExecId": null,
+          "managerId": null,
+          "farmerPhoneE164": "+919704062122",
+          "legacyId": "6a44beb2f69e65d898363864",
+          "attachedAt": "2026-10-28T11:49:29.157000",
+          "source": "attached",
+          "co-ordinates": [
+            {
+              "latitude": 18.04982996138951,
+              "longitude": 78.74289840866787
+            },
+            {
+              "latitude": 18.050621243606496,
+              "longitude": 78.74359234070674
+            },
+            {
+              "latitude": 18.05089372946121,
+              "longitude": 78.74314898857848
+            },
+            {
+              "latitude": 18.05064870134905,
+              "longitude": 78.74280605080659
+            },
+            {
+              "latitude": 18.050251812161346,
+              "longitude": 78.74240666546046
+            },
+            {
+              "latitude": 18.04982996138951,
+              "longitude": 78.74289840866787
+            }
+          ],
+          "analysis": {
+            "error": null,
+            "stage": "ready",
+            "updatedAt": "2026-11-12T11:22:33.503000"
+          }
+        },
+        {
+          "_id": "6ae1e149ce637825b9fa88d0",
+          "farmerName": "Malkaya Surender",
+          "farm_name": "Malkaya_Surender_1",
+          "mobile": "9502259868",
+          "crop": "Maize",
+          "sowing_type": "DS",
+          "sowing_date": "2026-06-21",
+          "harvest_date": "2026-10-02",
+          "expected_yield": "27",
+          "seed_rate": "13",
+          "crop_variety_name": "Advanta",
+          "crop_type": "Rainfed Farming",
+          "farmerMobile": 8106866359.0,
+          "area": 1.33,
+          "date": "2026-06-12T08:08:10.641000",
+          "city": "Ankireddypally",
+          "country": "India",
+          "state": "Telangana",
+          "farmNameKey": "malkaya_surender_1",
+          "orgId": "6ae1c40357082837c16b0827",
+          "createdBy": "6ae1c40357082837c16b0826",
+          "fieldExecId": null,
+          "managerId": null,
+          "farmerPhoneE164": "+918106866359",
+          "legacyId": "6a44beaff69e65d898363811",
+          "attachedAt": "2026-10-28T11:49:29.157000",
+          "source": "attached",
+          "co-ordinates": [
+            {
+              "latitude": 18.008426390980723,
+              "longitude": 78.91283757984638
+            },
+            {
+              "latitude": 18.007960229756932,
+              "longitude": 78.91382463276386
+            },
+            {
+              "latitude": 18.00752786571405,
+              "longitude": 78.91365699470043
+            },
+            {
+              "latitude": 18.007986694483225,
+              "longitude": 78.91278494149446
+            },
+            {
+              "latitude": 18.008163657309908,
+              "longitude": 78.91282685101032
+            },
+            {
+              "latitude": 18.00823763090732,
+              "longitude": 78.9127815887332
+            },
+            {
+              "latitude": 18.008426390980723,
+              "longitude": 78.91283757984638
+            }
+          ],
+          "analysis": {
+            "error": null,
+            "stage": "ready",
+            "updatedAt": "2026-11-12T11:12:26.890000"
+          }
+        },
+        {
+          "_id": "6b0192c32e45b400e718dc86",
+          "mobile": "9392632698",
+          "farm_name": "Manne_Lalaiah",
+          "farmerName": "Manne Lalaiah",
+          "farmerMobile": "9000090398",
+          "area": 2.3305211619334676,
+          "sowing_date": "2026-11-30",
+          "sowing_type": "DS",
+          "harvest_date": null,
+          "crop": "Maize",
+          "crop_variety": "kaveri",
+          "irrigation_type": "Irrigated Farming",
+          "cropEdit": "User",
+          "co-ordinates": [
+            {
+              "latitude": 17.787105310851544,
+              "longitude": 78.89082739365438
+            },
+            {
+              "latitude": 17.78731691954475,
+              "longitude": 78.89038368594242
+            },
+            {
+              "latitude": 17.787387509719366,
+              "longitude": 78.89042790063712
+            },
+            {
+              "latitude": 17.78746249385341,
+              "longitude": 78.89033941859441
+            },
+            {
+              "latitude": 17.78762343576924,
+              "longitude": 78.89041510257609
+            },
+            {
+              "latitude": 17.787764100104823,
+              "longitude": 78.89058090375619
+            },
+            {
+              "latitude": 17.787853327015412,
+              "longitude": 78.89072526701801
+            },
+            {
+              "latitude": 17.78798346649634,
+              "longitude": 78.8907531466939
+            },
+            {
+              "latitude": 17.788197474342198,
+              "longitude": 78.89038098847351
+            },
+            {
+              "latitude": 17.78844651190734,
+              "longitude": 78.8903945381299
+            },
+            {
+              "latitude": 17.788725514559825,
+              "longitude": 78.89045907579467
+            },
+            {
+              "latitude": 17.788676323553616,
+              "longitude": 78.890681756084
+            },
+            {
+              "latitude": 17.78859388167372,
+              "longitude": 78.89096069963102
+            },
+            {
+              "latitude": 17.78857710494713,
+              "longitude": 78.89110493244252
+            },
+            {
+              "latitude": 17.788225319198514,
+              "longitude": 78.89089880798043
+            },
+            {
+              "latitude": 17.788037413954015,
+              "longitude": 78.89117366766487
+            },
+            {
+              "latitude": 17.78798346649634,
+              "longitude": 78.89126983201218
+            },
+            {
+              "latitude": 17.78758770752915,
+              "longitude": 78.89098950274375
+            },
+            {
+              "latitude": 17.787105310851544,
+              "longitude": 78.89082739365438
+            }
+          ],
+          "city": "Salvapur",
+          "state": "Telangana",
+          "country": "India",
+          "date": "2026-11-21T12:46:59.520000",
+          "farmNameKey": "manne_lalaiah",
+          "orgId": "6ae1fc5c4597e4468f04e002",
+          "createdBy": "6ae1fc5c4597e4468f04e001",
+          "fieldExecId": "6ae1fc5c4597e4468f04e001",
+          "managerId": "6aec5cb9c3a1b40c2707f746",
+          "farmerPhoneE164": "+919000090398",
+          "attachedAt": "2026-11-21T12:46:59.520000",
+          "source": "geojson_import",
+          "analysis": {
+            "error": null,
+            "stage": "ready",
+            "updatedAt": "2026-11-24T05:28:14.365000"
+          }
+        },
+        {
+          "_id": "6ae1e149ce637825b9fa8901",
+          "farmerName": "Thalari Raju",
+          "farm_name": "Thalari_Raju",
+          "mobile": "9502259868",
+          "crop": "Maize",
+          "sowing_type": "DS",
+          "sowing_date": "2026-06-10",
+          "harvest_date": "2026-10-30",
+          "expected_yield": "60",
+          "seed_rate": "48",
+          "crop_variety_name": "Advanta 751",
+          "crop_type": "Rainfed Farming",
+          "farmerMobile": 9989008623.0,
+          "area": 3.59,
+          "date": "2026-06-12T08:08:10.818000",
+          "city": "Bussapur",
+          "country": "India",
+          "state": "Telangana",
+          "farmNameKey": "thalari_raju",
+          "orgId": "6ae1c40357082837c16b0827",
+          "createdBy": "6ae1c40357082837c16b0826",
+          "fieldExecId": null,
+          "managerId": null,
+          "farmerPhoneE164": "+919989008623",
+          "legacyId": "6a44beb0f69e65d898363818",
+          "attachedAt": "2026-10-28T11:49:29.157000",
+          "source": "attached",
+          "co-ordinates": [
+            {
+              "latitude": 18.07058823012222,
+              "longitude": 78.7644762173295
+            },
+            {
+              "latitude": 18.070531175892647,
+              "longitude": 78.76429382711649
+            },
+            {
+              "latitude": 18.070814215687417,
+              "longitude": 78.76364607363939
+            },
+            {
+              "latitude": 18.07101629562212,
+              "longitude": 78.76372687518597
+            },
+            {
+              "latitude": 18.071346507759397,
+              "longitude": 78.7633627653122
+            },
+            {
+              "latitude": 18.07171656135682,
+              "longitude": 78.76336444169283
+            },
+            {
+              "latitude": 18.072421497402264,
+              "longitude": 78.76346067810469
+            },
+            {
+              "latitude": 18.072300167125025,
+              "longitude": 78.76411445438862
+            },
+            {
+              "latitude": 18.07151830707172,
+              "longitude": 78.76385729759932
+            },
+            {
+              "latitude": 18.071226662499512,
+              "longitude": 78.76454494893551
+            },
+            {
+              "latitude": 18.07058823012222,
+              "longitude": 78.7644762173295
+            }
+          ],
+          "analysis": {
+            "error": null,
+            "stage": "ready",
+            "updatedAt": "2026-11-12T11:24:12.092000"
+          }
+        }
+      ]
+    },
+    {
+      "country": "India",
+      "state": "Telangana",
+      "crop": "Rice",
+      "farms": [
+        {
+          "_id": "6b03c4ea01755b6848eca326",
+          "mobile": "9392632698",
+          "farm_name": "P_Reddy_2",
+          "farmerName": "p venkat reddy",
+          "farmerMobile": "9502503611",
+          "area": 1.2316459068733843,
+          "sowing_date": "2026-11-23",
+          "sowing_type": "TP",
+          "harvest_date": null,
+          "crop": "Rice",
+          "crop_variety": "amani",
+          "irrigation_type": "Irrigated Farming",
+          "cropEdit": "User",
+          "co-ordinates": [
+            {
+              "latitude": 17.79223618507092,
+              "longitude": 78.89123400664927
+            },
+            {
+              "latitude": 17.792542609285743,
+              "longitude": 78.89073291293326
+            },
+            {
+              "latitude": 17.792969800691115,
+              "longitude": 78.89107358456033
+            },
+            {
+              "latitude": 17.793135630266196,
+              "longitude": 78.89082123520694
+            },
+            {
+              "latitude": 17.793164470192295,
+              "longitude": 78.8908446676469
+            },
+            {
+              "latitude": 17.793184297641492,
+              "longitude": 78.89090234749911
+            },
+            {
+              "latitude": 17.793189705127634,
+              "longitude": 78.8909996822497
+            },
+            {
+              "latitude": 17.793123012798528,
+              "longitude": 78.89115109186173
+            },
+            {
+              "latitude": 17.792917528325056,
+              "longitude": 78.89151699842414
+            },
+            {
+              "latitude": 17.792762513722263,
+              "longitude": 78.89144129361812
+            },
+            {
+              "latitude": 17.792694018897777,
+              "longitude": 78.89154403585485
+            },
+            {
+              "latitude": 17.792394804664475,
+              "longitude": 78.89135116884906
+            },
+            {
+              "latitude": 17.79223618507092,
+              "longitude": 78.89123400664927
+            }
+          ],
+          "city": "Salvapur",
+          "state": "Telangana",
+          "country": "India",
+          "date": "2026-11-23T04:45:30.403000",
+          "farmNameKey": "p_reddy_2",
+          "orgId": "6ae1fc5c4597e4468f04e002",
+          "createdBy": "6ae1fc5c4597e4468f04e001",
+          "fieldExecId": "6ae1fc5c4597e4468f04e001",
+          "managerId": "6aec5cb9c3a1b40c2707f746",
+          "farmerPhoneE164": "+919502503611",
+          "attachedAt": "2026-11-23T04:45:30.403000",
+          "source": "geojson_import",
+          "analysis": {
+            "error": null,
+            "stage": "ready",
+            "updatedAt": "2026-11-24T05:24:49.789000"
+          }
+        },
+        {
+          "_id": "6b069dba0e897215d1a6d170",
+          "farm_name": "Kolluri_Nagaraju_1",
+          "farmerName": "Kolluri Nagaraju ",
+          "farmerMobile": "9963262821",
+          "area": 1.4453780987133258,
+          "sowing_date": "2026-06-09",
+          "sowing_type": "Transplanting",
+          "harvest_date": null,
+          "crop": "Rice",
+          "crop_variety": "BPT 5204",
+          "irrigation_type": null,
+          "cropEdit": "User",
+          "co-ordinates": [
+            {
+              "latitude": 17.56477005537832,
+              "longitude": 79.02584402468385
+            },
+            {
+              "latitude": 17.564278025999904,
+              "longitude": 79.02739180972911
+            },
+            {
+              "latitude": 17.564002069727977,
+              "longitude": 79.02728045895272
+            },
+            {
+              "latitude": 17.564480396441734,
+              "longitude": 79.02571684630702
+            },
+            {
+              "latitude": 17.56477005537832,
+              "longitude": 79.02584402468385
+            }
+          ],
+          "city": "Motakondur",
+          "state": "Telangana",
+          "country": "India",
+          "date": "2026-11-13T06:46:03.050000",
+          "legacyMobile": "7997874346",
+          "farmNameKey": "kolluri_nagaraju_1",
+          "source": "attached",
+          "mobile": "9911111122",
+          "orgId": "6af56a8c471b7b4b74d6bce1",
+          "createdBy": "6af56a8c471b7b4b74d6bcdf",
+          "fieldExecId": "6af56a8c471b7b4b74d6bcdf",
+          "managerId": "6af56a8c471b7b4b74d6bcde",
+          "farmerPhoneE164": "+919963262821",
+          "legacyId": "6af6b24c07b2b0aa8aaff996",
+          "attachedAt": "2026-11-25T08:35:06.834000",
+          "analysis": {
+            "error": null,
+            "stage": "ready",
+            "updatedAt": "2026-11-30T10:20:04.484000"
+          }
+        },
+        {
+          "_id": "6af578eedb9a613c11410b92",
+          "farmerName": "Mahindra Rajaiah",
+          "farm_name": "Mahindra_Rajaiah",
+          "farmerMobile": 9948234788.0,
+          "prevCropDetails": {
+            "cropName": "Rice",
+            "cropType": "Irrigated Farming",
+            "sowingType": "Transplanting",
+            "cropYield": "23",
+            "sowingDate": "2025-06-05",
+            "harvestDate": "2025-10-10",
+            "stressType": "Pest / Disease",
+            "stressObvDate": "2026-06-19"
+          },
+          "crop": "Rice",
+          "sowing_type": "Transplanting",
+          "sowing_date": "2026-07-26",
+          "harvest_date": "2026-10-20",
+          "expected_yield": "25",
+          "seed_rate": "30",
+          "crop_variety_name": "Dhanishta",
+          "crop_type": "Irrigated Farming",
+          "co-ordinates": [
+            {
+              "latitude": 17.642836344293826,
+              "longitude": 78.65079816430807
+            },
+            {
+              "latitude": 17.642273373502793,
+              "longitude": 78.65063387900591
+            },
+            {
+              "latitude": 17.642109146731737,
+              "longitude": 78.65141808986664
+            },
+            {
+              "latitude": 17.642753911677264,
+              "longitude": 78.65156125277281
+            },
+            {
+              "latitude": 17.642836344293826,
+              "longitude": 78.65079816430807
+            }
+          ],
+          "area": 1.4109,
+          "mobile": "9911111133",
+          "date": "2026-07-07T12:54:25.672000",
+          "city": "Keshavaram",
+          "country": "India",
+          "cropEdit": "User",
+          "state": "Telangana",
+          "updated_at": "2026-08-24T07:34:01.405000",
+          "created_at": "2026-08-24T07:34:01.405000",
+          "farmNameKey": "mahindra_rajaiah",
+          "orgId": "6af56a8c471b7b4b74d6bce1",
+          "createdBy": "6af56a8c471b7b4b74d6bce0",
+          "fieldExecId": "6af56a8c471b7b4b74d6bce0",
+          "managerId": "6af56a8c471b7b4b74d6bcde",
+          "farmerPhoneE164": "+919948234788",
+          "legacyId": "6af56c330755ef28ab54e5cf",
+          "attachedAt": "2026-11-12T08:29:34.912000",
+          "source": "attached",
+          "analysis": {
+            "error": null,
+            "stage": "ready",
+            "updatedAt": "2026-11-14T12:20:09.891000"
+          }
+        },
+        {
+          "_id": "6b0192c42e45b400e718dc88",
+          "mobile": "9392632698",
+          "farm_name": "Manne_Rajaiah",
+          "farmerName": "manne rajaiah",
+          "farmerMobile": "8106118838",
+          "area": 1.8497433376371584,
+          "sowing_date": "2026-11-26",
+          "sowing_type": "TP",
+          "harvest_date": null,
+          "crop": "Rice",
+          "crop_variety": "chintu",
+          "irrigation_type": "Irrigated Farming",
+          "cropEdit": "User",
+          "co-ordinates": [
+            {
+              "latitude": 17.789219344692683,
+              "longitude": 78.89056528639583
+            },
+            {
+              "latitude": 17.788755746147597,
+              "longitude": 78.89045907579467
+            },
+            {
+              "latitude": 17.788593594904096,
+              "longitude": 78.89113516403029
+            },
+            {
+              "latitude": 17.78823631250316,
+              "longitude": 78.89095652282982
+            },
+            {
+              "latitude": 17.78808304303668,
+              "longitude": 78.89122049403227
+            },
+            {
+              "latitude": 17.788033660435232,
+              "longitude": 78.89130086859048
+            },
+            {
+              "latitude": 17.788377171802463,
+              "longitude": 78.89163605240941
+            },
+            {
+              "latitude": 17.788787303556067,
+              "longitude": 78.8918858788583
+            },
+            {
+              "latitude": 17.788925467409683,
+              "longitude": 78.89170232033672
+            },
+            {
+              "latitude": 17.78863324391258,
+              "longitude": 78.89154444937816
+            },
+            {
+              "latitude": 17.78833553406098,
+              "longitude": 78.89146325578227
+            },
+            {
+              "latitude": 17.788366762367094,
+              "longitude": 78.89140288105712
+            },
+            {
+              "latitude": 17.78852290389765,
+              "longitude": 78.89144660068567
+            },
+            {
+              "latitude": 17.788674881654064,
+              "longitude": 78.89112599007626
+            },
+            {
+              "latitude": 17.788989246602256,
+              "longitude": 78.89128629538097
+            },
+            {
+              "latitude": 17.789219344692683,
+              "longitude": 78.89056528639583
+            }
+          ],
+          "city": "Salvapur",
+          "state": "Telangana",
+          "country": "India",
+          "date": "2026-11-21T12:47:00.946000",
+          "farmNameKey": "manne_rajaiah",
+          "orgId": "6ae1fc5c4597e4468f04e002",
+          "createdBy": "6ae1fc5c4597e4468f04e001",
+          "fieldExecId": "6ae1fc5c4597e4468f04e001",
+          "managerId": "6aec5cb9c3a1b40c2707f746",
+          "farmerPhoneE164": "+918106118838",
+          "attachedAt": "2026-11-21T12:47:00.946000",
+          "source": "geojson_import",
+          "analysis": {
+            "error": null,
+            "stage": "ready",
+            "updatedAt": "2026-11-24T05:23:01.446000"
+          }
+        }
+      ]
+    },
+    {
+      "country": "India",
+      "state": "Telangana",
+      "crop": "Wheat",
+      "farms": [
+        {
+          "_id": "6af56258f188e7bfceb8c911",
+          "farm_name": "plot-1",
+          "farmNameKey": "plot-1",
+          "co-ordinates": [
+            {
+              "latitude": 18.587646079566454,
+              "longitude": 79.19494171079248
+            },
+            {
+              "latitude": 18.58797817870466,
+              "longitude": 79.1951264905237
+            },
+            {
+              "latitude": 18.587847984881776,
+              "longitude": 79.19542321060715
+            },
+            {
+              "latitude": 18.587861241072076,
+              "longitude": 79.19551529480685
+            },
+            {
+              "latitude": 18.58776180320251,
+              "longitude": 79.1957809168373
+            },
+            {
+              "latitude": 18.58771129142916,
+              "longitude": 79.19592479457117
+            },
+            {
+              "latitude": 18.58759714152943,
+              "longitude": 79.19587040143034
+            },
+            {
+              "latitude": 18.58752023305648,
+              "longitude": 79.19602686265739
+            },
+            {
+              "latitude": 18.587265489791847,
+              "longitude": 79.19587441411574
+            },
+            {
+              "latitude": 18.587491627015837,
+              "longitude": 79.19545868807461
+            },
+            {
+              "latitude": 18.587646079566454,
+              "longitude": 79.19494171079248
+            }
+          ],
+          "area": 1.049795,
+          "sowing_date": "2026-01-04",
+          "harvest_date": null,
+          "crop": "Wheat",
+          "cropEdit": "User",
+          "farmerName": "Anand_1",
+          "farmerMobile": "9518554338",
+          "farmerPhoneE164": "+919518554338",
+          "sowing_type": "Direct Sowing",
+          "seed_variety": null,
+          "mobile": "8625920133",
+          "country": "India",
+          "state": "Telangana",
+          "city": "Choppadandi",
+          "orgId": "6acbcc34ba9ce4d1f3fa32fa",
+          "createdBy": "6acbcc34ba9ce4d1f3fa32f9",
+          "createdByRole": "ceo",
+          "fieldExecId": null,
+          "managerId": null,
+          "date": "2026-11-12T06:53:11.149000",
+          "createdAt": "2026-11-12T06:53:11.149000",
+          "analysis": {
+            "stage": "ready",
+            "startedAt": "2026-11-12T06:53:11.149000",
+            "updatedAt": "2026-11-12T06:54:00.311000",
+            "attempts": 0,
+            "error": null
+          }
+        }
+      ]
+    },
+    {
+      "country": "India",
+      "state": "Uttar Pradesh",
+      "crop": "Rice",
+      "farms": [
+        {
+          "_id": "6ae21e873ade7cc378777765",
+          "mobile": "8960661515",
+          "farm_name": "Karuna_Kumar_209_3",
+          "farmerName": "Karuna Kumar",
+          "farmerMobile": 8960661515.0,
+          "area": 5.595367837751009,
+          "sowing_date": "2026-07-25",
+          "sowing_type": "TP",
+          "crop": "Rice",
+          "cropEdit": "User",
+          "co-ordinates": [
+            {
+              "latitude": 25.323568341937683,
+              "longitude": 80.4498404962274
+            },
+            {
+              "latitude": 25.323781021416277,
+              "longitude": 80.44880069614061
+            },
+            {
+              "latitude": 25.323604341165925,
+              "longitude": 80.44872099476811
+            },
+            {
+              "latitude": 25.3238166191303,
+              "longitude": 80.44802560143654
+            },
+            {
+              "latitude": 25.32375805969185,
+              "longitude": 80.44795972206828
+            },
+            {
+              "latitude": 25.32428288402464,
+              "longitude": 80.44598264410232
+            },
+            {
+              "latitude": 25.324877013500018,
+              "longitude": 80.44625159160145
+            },
+            {
+              "latitude": 25.3241074183417,
+              "longitude": 80.44889928136631
+            },
+            {
+              "latitude": 25.323920101637526,
+              "longitude": 80.44991614347467
+            },
+            {
+              "latitude": 25.323568341937683,
+              "longitude": 80.4498404962274
+            }
+          ],
+          "city": "Banda",
+          "state": "Uttar Pradesh",
+          "country": "India",
+          "date": "2026-08-17T07:15:23.349000",
+          "farmNameKey": "karuna_kumar_209_3",
+          "orgId": "6ae2056d959212da9bc13faf",
+          "createdBy": "6ae2056d959212da9bc13fad",
+          "fieldExecId": null,
+          "managerId": null,
+          "farmerPhoneE164": "+918960661515",
+          "legacyId": "6a82b50bcafec1887f9955ee",
+          "attachedAt": "2026-10-28T16:10:47.347000",
+          "source": "attached",
+          "analysis": {
+            "error": null,
+            "stage": "ready",
+            "updatedAt": "2026-11-11T09:12:24.097000"
+          }
+        },
+        {
+          "_id": "6ad6190aff7a33e7577078c6",
+          "farm_name": "Kamlesh_Patel",
+          "farmerName": "Kamlesh Patel",
+          "mobile": "8625920133",
+          "farmerMobile": 9794340683.0,
+          "area": 2.17756855425376,
+          "sowing_date": "2026-07-02",
+          "sowing_type": "TP",
+          "crop": "Rice",
+          "cropEdit": "User",
+          "co-ordinates": [
+            {
+              "latitude": 25.543477733221486,
+              "longitude": 82.20130292736343
+            },
+            {
+              "latitude": 25.544261825384236,
+              "longitude": 82.20136721291779
+            },
+            {
+              "latitude": 25.544205077566733,
+              "longitude": 82.2019918701602
+            },
+            {
+              "latitude": 25.543948554030568,
+              "longitude": 82.20245258329972
+            },
+            {
+              "latitude": 25.54365814936493,
+              "longitude": 82.2023990120044
+            },
+            {
+              "latitude": 25.543406464752366,
+              "longitude": 82.2023615120977
+            },
+            {
+              "latitude": 25.543477733221486,
+              "longitude": 82.20130292736343
+            }
+          ],
+          "city": "Prayagraj",
+          "state": "Uttar Pradesh",
+          "country": "India",
+          "date": "2026-08-11T08:09:41.690000",
+          "farmNameKey": "kamlesh_patel",
+          "orgId": "6acbcc34ba9ce4d1f3fa32fa",
+          "createdBy": "6acbcc34ba9ce4d1f3fa32f9",
+          "fieldExecId": null,
+          "managerId": null,
+          "farmerPhoneE164": "+919794340683",
+          "legacyId": "6a7ad8c5fe5d5fd6af79030f",
+          "attachedAt": "2026-10-19T13:20:10.531000",
+          "source": "attached",
+          "analysis": {
+            "error": null,
+            "stage": "ready",
+            "updatedAt": "2026-10-19T14:05:59.160000"
+          }
+        },
+        {
+          "_id": "6ae1e4c78f8c12807e7b24d3",
+          "mobile": "9975093267",
+          "farm_name": "Bharoswa_3",
+          "farmerName": null,
+          "farmerMobile": "9270109908",
+          "area": 3.1496733797113405,
+          "sowing_date": "2026-07-07",
+          "sowing_type": "DS",
+          "harvest_date": "2026-11-14",
+          "crop": "Rice",
+          "crop_variety": null,
+          "irrigation_type": null,
+          "cropEdit": "User",
+          "co-ordinates": [
+            {
+              "latitude": 26.594529136604653,
+              "longitude": 80.94665059095712
+            },
+            {
+              "latitude": 26.594357824861312,
+              "longitude": 80.94696844965752
+            },
+            {
+              "latitude": 26.594064581422735,
+              "longitude": 80.94748096990857
+            },
+            {
+              "latitude": 26.593859821026655,
+              "longitude": 80.94738313963211
+            },
+            {
+              "latitude": 26.593876699067433,
+              "longitude": 80.94730718844862
+            },
+            {
+              "latitude": 26.59329018715045,
+              "longitude": 80.94692743253115
+            },
+            {
+              "latitude": 26.59313406527327,
+              "longitude": 80.94665738387873
+            },
+            {
+              "latitude": 26.593142504293656,
+              "longitude": 80.94659831073601
+            },
+            {
+              "latitude": 26.59359469935388,
+              "longitude": 80.94592484877784
+            },
+            {
+              "latitude": 26.594529136604653,
+              "longitude": 80.94665059095712
+            }
+          ],
+          "city": "Devareya",
+          "state": "Uttar Pradesh",
+          "country": "India",
+          "date": "2026-09-24T11:57:23.920000",
+          "farmNameKey": "bharoswa_3",
+          "orgId": "6ae1c52f57082837c16b0830",
+          "createdBy": "6ae1c52f57082837c16b082f",
+          "fieldExecId": null,
+          "managerId": null,
+          "farmerPhoneE164": "+919270109908",
+          "legacyId": "6ab5102422ca3829d449fdee",
+          "attachedAt": "2026-10-28T12:04:23.055000",
+          "source": "attached",
+          "analysis": {
+            "error": null,
+            "stage": "ready",
+            "updatedAt": "2026-11-11T09:02:16.266000"
+          }
+        },
+        {
+          "_id": "6ae1e614159d8faf4c159699",
+          "mobile": "8527756764",
+          "farm_name": "Sanjay_Singh",
+          "farmerName": "Sanjay Singh",
+          "farmerMobile": "8527756764",
+          "area": 0.31357645186638533,
+          "sowing_date": "2026-07-27",
+          "sowing_type": "TP",
+          "crop": "Rice",
+          "cropEdit": "User",
+          "co-ordinates": [
+            {
+              "latitude": 26.75731452996078,
+              "longitude": 80.70427907138162
+            },
+            {
+              "latitude": 26.757406620003934,
+              "longitude": 80.70415409203734
+            },
+            {
+              "latitude": 26.75746340869974,
+              "longitude": 80.70419935037157
+            },
+            {
+              "latitude": 26.757499989212228,
+              "longitude": 80.70419103661874
+            },
+            {
+              "latitude": 26.757643422972038,
+              "longitude": 80.7043338868835
+            },
+            {
+              "latitude": 26.757687275373538,
+              "longitude": 80.70429222710207
+            },
+            {
+              "latitude": 26.757818832578042,
+              "longitude": 80.70441939906642
+            },
+            {
+              "latitude": 26.75762588201144,
+              "longitude": 80.7045882308122
+            },
+            {
+              "latitude": 26.75734369065886,
+              "longitude": 80.70442548444878
+            },
+            {
+              "latitude": 26.75731452996078,
+              "longitude": 80.70427907138162
+            }
+          ],
+          "city": "Aligarh",
+          "state": "Uttar Pradesh",
+          "country": "India",
+          "date": "2026-09-01T10:57:33.324000",
+          "farmNameKey": "sanjay_singh",
+          "orgId": "6ae1c7078b820088bb407419",
+          "createdBy": "6ae1c7078b820088bb407418",
+          "fieldExecId": null,
+          "managerId": null,
+          "farmerPhoneE164": "+918527756764",
+          "legacyId": "6a96af9d52c203eb0d8067a5",
+          "attachedAt": "2026-10-28T12:09:56.677000",
+          "source": "attached",
+          "analysis": {
+            "error": null,
+            "stage": "ready",
+            "updatedAt": "2026-11-09T06:22:09.032000"
+          },
+          "harvest_date": "",
+          "harvest_date_updated_at": "2026-11-26T08:18:48.029000"
+        }
+      ]
+    },
+    {
+      "country": "Sri Lanka",
+      "state": "Maharashtra",
+      "crop": "Sugarcane",
+      "farms": [
+        {
+          "_id": "6ae1e656191c184350660d77",
+          "mobile": "9822644287",
+          "farm_name": "Nilesh_Pathare",
+          "farmerName": "Nilesh Narayan Pathare",
+          "farmerMobile": "9422336699",
+          "area": 2.71663477795723,
+          "sowing_date": "2026-06-01",
+          "crop": "Sugarcane",
+          "cropEdit": "User",
+          "co-ordinates": [
+            {
+              "latitude": 18.45719122243812,
+              "longitude": 74.74008661636448
+            },
+            {
+              "latitude": 18.457543915126497,
+              "longitude": 74.74015540773559
+            },
+            {
+              "latitude": 18.457610065151105,
+              "longitude": 74.74012325561576
+            },
+            {
+              "latitude": 18.4580309019717,
+              "longitude": 74.74018269209829
+            },
+            {
+              "latitude": 18.458537415051,
+              "longitude": 74.74023715812422
+            },
+            {
+              "latitude": 18.4590281936529,
+              "longitude": 74.74026989635038
+            },
+            {
+              "latitude": 18.45995804778835,
+              "longitude": 74.74035261535167
+            },
+            {
+              "latitude": 18.460039462054585,
+              "longitude": 74.7403686914116
+            },
+            {
+              "latitude": 18.459982472941867,
+              "longitude": 74.74066690335333
+            },
+            {
+              "latitude": 18.45888099649457,
+              "longitude": 74.74056859537853
+            },
+            {
+              "latitude": 18.458022940708904,
+              "longitude": 74.74053021506106
+            },
+            {
+              "latitude": 18.457138427639816,
+              "longitude": 74.74046307112708
+            },
+            {
+              "latitude": 18.45719122243812,
+              "longitude": 74.74008661636448
+            }
+          ],
+          "city": "Siddhatek",
+          "state": "Maharashtra",
+          "country": "Sri Lanka",
+          "date": "2026-08-26T09:41:18.892000",
+          "farmNameKey": "nilesh_pathare",
+          "orgId": "6ae1c7818b820088bb40741c",
+          "createdBy": "6ae1c7818b820088bb40741b",
+          "fieldExecId": null,
+          "managerId": null,
+          "farmerPhoneE164": "+919422336699",
+          "legacyId": "6a8eb4bebd6390290a3b0525",
+          "attachedAt": "2026-10-28T12:11:02.506000",
+          "source": "attached",
+          "analysis": {
+            "error": null,
+            "stage": "ready",
+            "updatedAt": "2026-11-30T05:08:42.358000"
+          },
+          "sowing_type": "DS"
+        }
+      ]
+    }
+  ]
+}

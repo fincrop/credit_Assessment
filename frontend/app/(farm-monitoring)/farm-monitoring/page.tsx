@@ -10,6 +10,7 @@
  */
 
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { countBySeason, seasonIdOf } from '../../lib/season';
 import Link from 'next/link';
 import { AgriStackImportBar, type AgriStackFarmer, type AgriStackPlot } from '../../components/agristack/AgriStackImportBar';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -22,7 +23,7 @@ import { formatHa, geometryAreaHa, geometryCentroid, type AreaOfInterest } from 
 import { fillLocationFromCoords } from '../../(credit-assessment)/farmer/lib/fillLocationFromCoords';
 import { CropSelect } from '../_components/CropSelect';
 import {
-  BTN_PRIMARY, BTN_SECONDARY, HealthPill, LOOK_STYLE, StatusBadge, daysBetween, fmtDate, sentenceCase, todayIso,
+  BTN_PRIMARY, BTN_SECONDARY, HealthPill, LOOK_STYLE, StatusBadge, daysBetween, farmName, fmtDate, sentenceCase, todayIso,
 } from '../_components/ui';
 import { fmApi, postJson } from '../_lib/api';
 import {
@@ -48,7 +49,10 @@ interface DetectedPlace {
 const EMPTY_PLACE: DetectedPlace = { state: '', district: '', taluka: '', village: '' };
 
 const EMPTY_FORM = {
+  /** The farmer's name (optional). The farm itself gets a code such as TG_Farm_001 on registration. */
   name: '',
+  /** The source record's key (AgriStack plot), so registering the same plot twice returns one farm. */
+  ref: '',
   crop: '',
   sowing_type: 'direct_sowing' as SowingType,
   sowing: '',
@@ -141,6 +145,7 @@ export default function FarmMonitoringPage() {
   const [mode, setMode] = useState<Mode>('list');
   const [filter, setFilter] = useState<Filter>('all');
   const [query, setQuery] = useState('');
+  const [stateFilter, setStateFilter] = useState('');
   const [hoverId, setHoverId] = useState<string | null>(null);
   const [view, setView] = useState<'main' | 'all'>('main');
   const [fromAgriStack, setFromAgriStack] = useState<string | null>(null);
@@ -241,7 +246,8 @@ export default function FarmMonitoringPage() {
     const who = farmer.name || farmer.farmer_id;
     setForm((f) => ({
       ...f,
-      name: `${who} – ${plot.label}`,
+      name: farmer.name || '',
+      ref: `agristack:${farmer.farmer_id}:${plot.farm_id}`,
       crop: crop || f.crop,
       sowing: plot.sowing_date || f.sowing,
     }));
@@ -251,7 +257,6 @@ export default function FarmMonitoringPage() {
   const startMonitoring = async () => {
     setError(null);
     if (!boundary) return setError('Draw the farm boundary on the map or upload it first.');
-    if (!form.name.trim()) return setError('Give the farm a name.');
     if (!form.crop) return setError('Choose the crop.');
     if (!form.sowing) return setError(`Enter the ${SOWING_DATE_LABELS[form.sowing_type].toLowerCase()}.`);
     if (!form.harvest) return setError('Enter the tentative harvest date.');
@@ -260,7 +265,8 @@ export default function FarmMonitoringPage() {
     setBusy('Registering the farm…');
     try {
       const farm = await postJson<ParcelView & { created?: boolean }>('parcels', {
-        external_ref: form.name.trim(),
+        external_ref: form.ref || null,
+        farmer_name: form.name.trim() || null,
         geometry: boundary.boundary,
         area_ha: boundary.area_ha,
         declared_crop: form.crop,
@@ -289,7 +295,7 @@ export default function FarmMonitoringPage() {
       const status = (e as { status?: number }).status;
       setError(
         status === 409
-          ? `A farm named “${form.name.trim()}” is already registered with a different boundary. Use another name.`
+          ? 'This AgriStack plot is already registered with a different boundary.'
           : e instanceof Error
             ? e.message
             : 'Could not start monitoring'
@@ -300,29 +306,50 @@ export default function FarmMonitoringPage() {
   };
 
   const today = todayIso();
-  const inScope = useMemo(
-    () => (parcels ?? []).filter((p) => p.status !== 'retired' && scope.inScope(p.lgd?.state, p.lgd?.district)),
-    [parcels, scope]
+  const { inScope: inPlace, inSeason } = scope;
+  const located = useMemo(
+    () => (parcels ?? []).filter((p) => p.status !== 'retired' && inPlace(p.lgd?.state, p.lgd?.district)),
+    [parcels, inPlace]
+  );
+  // Farms per crop season for the top bar's season picker, then the picked season's farms.
+  const { setSeasonCounts } = scope;
+  useEffect(() => {
+    setSeasonCounts(parcels ? countBySeason(located, seasonIdOf) : null);
+    return () => setSeasonCounts(null);
+  }, [parcels, located, setSeasonCounts]);
+  const inScope = useMemo(() => located.filter((p) => inSeason(seasonIdOf(p))), [located, inSeason]);
+  // States present in the portfolio, with farm counts, for the state filter.
+  const states = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const p of inScope) {
+      const st = p.lgd?.state?.trim() || 'Unknown state';
+      m.set(st, (m.get(st) ?? 0) + 1);
+    }
+    return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+  }, [inScope]);
+  const byState = useMemo(
+    () => (stateFilter ? inScope.filter((p) => (p.lgd?.state?.trim() || 'Unknown state') === stateFilter) : inScope),
+    [inScope, stateFilter]
   );
   const counts = useMemo(() => ({
-    all: inScope.length,
-    attention: inScope.filter(needsLook).length,
-    boundary: inScope.filter((p) => p.status === 'pending_boundary').length,
-    harvest: inScope.filter((p) => harvestSoon(p, today)).length,
-    unmonitored: inScope.filter((p) => p.status === 'active' && p.summary && !p.summary.monitored).length,
-  }), [inScope, today]);
+    all: byState.length,
+    attention: byState.filter(needsLook).length,
+    boundary: byState.filter((p) => p.status === 'pending_boundary').length,
+    harvest: byState.filter((p) => harvestSoon(p, today)).length,
+    unmonitored: byState.filter((p) => p.status === 'active' && p.summary && !p.summary.monitored).length,
+  }), [byState, today]);
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return inScope
+    return byState
       .filter((p) =>
         filter === 'attention' ? needsLook(p)
           : filter === 'boundary' ? p.status === 'pending_boundary'
             : filter === 'harvest' ? harvestSoon(p, today)
               : filter === 'unmonitored' ? p.status === 'active' && !!p.summary && !p.summary.monitored
                 : true)
-      .filter((p) => !q || [p.external_ref, p.parcel_id, p.declared_crop, p.lgd?.village, p.lgd?.district]
+      .filter((p) => !q || [p.farm_code, p.farmer_name, p.external_ref, p.parcel_id, p.declared_crop, p.lgd?.village, p.lgd?.district]
         .some((v) => v && v.toLowerCase().includes(q)));
-  }, [inScope, filter, query, today]);
+  }, [byState, filter, query, today]);
 
   const mapLayer = useMemo<GeoJSON.FeatureCollection>(() => ({
     type: 'FeatureCollection',
@@ -337,7 +364,7 @@ export default function FarmMonitoringPage() {
           geometry: p.geometry,
           properties: {
             field_id: p.parcel_id,
-            crop: p.external_ref || p.declared_crop || 'Farm',
+            crop: [farmName(p), p.declared_crop].filter(Boolean).join(' · ') || 'Farm',
             color,
             area_ha: p.area_ha ?? undefined,
             status: s?.stage ? sentenceCase(s.stage) : p.status === 'pending_boundary' ? 'Boundary to confirm' : undefined,
@@ -413,9 +440,21 @@ export default function FarmMonitoringPage() {
         />
       )}
 
-      <div className={`flex flex-wrap gap-4 ${mode === 'register' ? 'items-start' : 'items-stretch'}`}>
+      <div className={mode === 'register' ? 'flex flex-wrap items-start gap-4' : 'grid gap-4 xl:grid-cols-2'}>
         <section aria-label="Map"
-                 className={`relative min-w-0 flex-[1_1_420px] overflow-hidden rounded-[14px] border border-rule bg-card ${mode === 'register' ? 'lg:sticky lg:top-4' : ''}`}>
+                 className={mode === 'register'
+                   ? 'relative min-w-0 flex-[1_1_420px] overflow-hidden rounded-[14px] border border-rule bg-card lg:sticky lg:top-4'
+                   : 'relative flex min-w-0 flex-col overflow-hidden rounded-[14px] border border-rule-strong bg-card xl:h-[680px]'}>
+          {mode === 'list' && (
+            <div className="flex items-center justify-between gap-3 border-b border-rule px-4 py-3">
+              <div className="min-w-0">
+                <h2 className="text-[16px] font-semibold text-ink">Farm map</h2>
+                <p className="text-[12px] text-ink-muted">
+                  {mappable.length} farm{mappable.length === 1 ? '' : 's'} on the map{stateFilter ? ` · ${stateFilter}` : ''} · coloured by crop health · click a farm to open it
+                </p>
+              </div>
+            </div>
+          )}
           <AoiMap
             areas={areas}
             onAreasChange={mode === 'register' ? (a) => setAreas(a.slice(-1)) : () => undefined}
@@ -429,7 +468,7 @@ export default function FarmMonitoringPage() {
             fitToResult
             focusBounds={focusBounds}
             pins={mode === 'list'}
-            heightClass={mode === 'register' ? 'h-[440px] lg:h-[calc(100vh-8rem)] lg:max-h-[760px]' : 'h-[420px] lg:h-[600px]'}
+            heightClass={mode === 'register' ? 'h-[440px] lg:h-[calc(100vh-8rem)] lg:max-h-[760px]' : 'h-[460px] xl:h-full xl:min-h-0 xl:flex-1'}
             overlay={mode === 'list' ? <MapLegend /> : undefined}
             toolbar={mode === 'list' && spread ? (
               <div className="flex rounded-[9px] bg-shell/90 p-[3px] text-[12px] shadow-raised">
@@ -445,32 +484,49 @@ export default function FarmMonitoringPage() {
         </section>
 
         {mode === 'list' ? (
-          <section aria-label="Farms" className="flex min-w-0 flex-[1.3_1_520px] flex-col rounded-[14px] border border-rule bg-card">
-            <div className="flex flex-wrap items-center gap-2 border-b border-rule-soft px-4 py-3">
+          <section aria-label="Farms" className="flex h-[680px] min-w-0 flex-col overflow-hidden rounded-[14px] border border-rule-strong bg-card">
+            <div className="flex flex-wrap items-center gap-2 border-b border-rule px-4 py-3">
+              <div className="mr-auto min-w-0">
+                <h2 className="text-[16px] font-semibold text-ink">Farms</h2>
+                <p className="text-[12px] text-ink-muted">{shown.length} of {inScope.length} shown · click a row to open the farm</p>
+              </div>
+              <label className="flex h-9 items-center gap-1.5 rounded-lg border border-rule-strong bg-card pl-3 pr-1 text-[13px]">
+                <span className="text-ink-muted">State</span>
+                <select value={stateFilter} onChange={(e) => setStateFilter(e.target.value)} aria-label="Filter by state"
+                        className="h-8 max-w-[170px] bg-transparent pr-1 font-medium text-ink outline-none">
+                  <option value="">All states ({inScope.length})</option>
+                  {states.map(([st, n]) => <option key={st} value={st}>{st} ({n})</option>)}
+                </select>
+              </label>
+              <label className="flex h-9 w-[200px] items-center rounded-lg border border-rule-strong bg-paper-raised px-3">
+                <span className="sr-only">Search farms</span>
+                <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search farm, farmer, crop, village"
+                       className="w-full bg-transparent text-[13px] text-ink outline-none placeholder:text-ink-muted" />
+              </label>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5 border-b border-rule-soft bg-paper-raised px-4 py-2">
               {([
                 ['all', 'All'], ['attention', 'Needs a look'], ['boundary', 'Boundary to confirm'],
                 ['harvest', 'Harvest soon'], ['unmonitored', 'Not monitored'],
               ] as Array<[Filter, string]>).map(([key, label]) => (
                 <button key={key} type="button" aria-pressed={filter === key} onClick={() => setFilter(key)}
-                        className={`h-8 rounded-full border px-3 text-xs ${filter === key ? 'border-ink bg-ink text-white' : 'border-rule-strong bg-card text-ink-2 hover:border-ink-muted'}`}>
+                        className={`h-7 rounded-full border px-2.5 text-[12px] ${filter === key ? 'border-ink bg-ink text-white' : 'border-rule-strong bg-card text-ink-2 hover:border-ink-muted'}`}>
                   {label} <span className={filter === key ? 'text-white/70' : 'text-ink-muted'}>{counts[key]}</span>
                 </button>
               ))}
-              <label className="ml-auto flex h-9 min-w-[180px] flex-1 items-center rounded-lg border border-rule-strong bg-paper-raised px-3 sm:flex-none">
-                <span className="sr-only">Search farms</span>
-                <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search farm, crop or village"
-                       className="w-full bg-transparent text-[13px] text-ink outline-none placeholder:text-ink-muted" />
-              </label>
             </div>
             <div className="min-h-0 flex-1 overflow-auto">
-              <table className="w-full min-w-[640px] border-collapse text-[13px]">
-                <thead className="sticky top-0 z-[1] bg-card">
+              <table className="w-full min-w-[620px] table-fixed border-collapse text-[13px]">
+                <colgroup>
+                  <col className="w-[27%]" /><col className="w-[25%]" /><col className="w-[17%]" /><col className="w-[14%]" /><col className="w-[17%]" />
+                </colgroup>
+                <thead className="sticky top-0 z-[1] bg-card shadow-[inset_0_-1px_0_#C9D2CD]">
                   <tr className="label-mono text-left text-[10px]">
-                    <th className="border-b border-rule px-4 py-2.5 font-medium">Farm</th>
-                    <th className="border-b border-rule px-3 py-2.5 font-medium">Crop · stage</th>
-                    <th className="border-b border-rule px-3 py-2.5 font-medium">Health</th>
-                    <th className="border-b border-rule px-3 py-2.5 font-medium">Risk windows</th>
-                    <th className="border-b border-rule px-3 py-2.5 font-medium">Last clear pass</th>
+                    <th className="px-4 py-2.5 font-medium">Farm</th>
+                    <th className="px-3 py-2.5 font-medium">Crop · stage</th>
+                    <th className="px-3 py-2.5 font-medium">Health</th>
+                    <th className="px-3 py-2.5 font-medium">Risk windows</th>
+                    <th className="px-3 py-2.5 font-medium">Last clear pass</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -556,34 +612,34 @@ function FarmRow({ p, today, onHover, onOpen }: {
     <tr className="cursor-pointer border-b border-rule-soft hover:bg-paper-raised"
         onClick={(e) => { if (!(e.target as HTMLElement).closest('a')) onOpen(); }}
         onMouseEnter={() => onHover(p.parcel_id)} onMouseLeave={() => onHover(null)}>
-      <td className="px-4 py-3">
-        <Link href={href} className="font-semibold text-ink hover:underline">{p.external_ref || p.parcel_id}</Link>
-        <div className="mt-0.5 text-xs text-ink-muted">
-          {[place, p.area_ha != null ? formatHa(p.area_ha) : null].filter(Boolean).join(' · ') || '—'}
+      <td className="truncate px-4 py-2.5">
+        <Link href={href} className="font-semibold text-ink hover:underline">{farmName(p)}</Link>
+        <div className="mt-0.5 truncate text-xs text-ink-muted">
+          {[p.farmer_name, place, p.area_ha != null ? formatHa(p.area_ha) : null].filter(Boolean).join(' · ') || '—'}
         </div>
       </td>
-      <td className="px-3 py-3">
-        {p.declared_crop || '—'}
-        <div className="mt-0.5 text-xs text-ink-muted">{stageLine}</div>
+      <td className="px-3 py-2.5">
+        <div className="truncate">{p.declared_crop || '—'}</div>
+        <div className="mt-0.5 truncate text-xs text-ink-muted" title={stageLine}>{stageLine}</div>
       </td>
-      <td className="px-3 py-3">
+      <td className="px-3 py-2.5">
         {p.status !== 'active' ? <StatusBadge status={p.status} />
           : s === undefined ? <span className="text-ink-muted">—</span>
             : <HealthPill health={s?.health} villageContext={s?.village_context} monitored={!!s?.monitored} />}
       </td>
-      <td className="px-3 py-3">
+      <td className="px-3 py-2.5">
         {s ? (
           <>
             <span className={`font-display tabular font-semibold ${s.risk_windows_open ? 'text-bad' : 'text-ink'}`}>
               {s.risk_windows_open ? `${s.risk_windows_open} open` : 'None open'}
             </span>
-            <div className="mt-0.5 text-xs text-ink-muted">{s.risk_windows_season} this season</div>
+            <div className="mt-0.5 whitespace-nowrap text-xs text-ink-muted">{s.risk_windows_season} this season</div>
           </>
         ) : <span className="text-ink-muted">—</span>}
       </td>
-      <td className={`px-3 py-3 ${stale ? 'text-warn' : 'text-ink-2'}`}>
+      <td className={`px-3 py-2.5 ${stale ? 'text-warn' : 'text-ink-2'}`}>
         {lastPass ? fmtDate(lastPass, false) : '—'}
-        {stale && <div className="mt-0.5 text-xs">no clear image for {daysBetween(lastPass!, today)} days</div>}
+        {stale && <div className="mt-0.5 whitespace-nowrap text-xs">{daysBetween(lastPass!, today)} days, no clear image</div>}
       </td>
     </tr>
   );
@@ -654,7 +710,8 @@ function RegisterPanel({
       <div className="flex flex-col gap-1 border-t border-rule-soft pt-4">
         <span className="label-mono">Step 2 · crop and dates</span>
       </div>
-      <Field label="Farm name" value={form.name} onChange={(v) => setForm({ ...form, name: v })} placeholder="e.g. Ramesh – north plot" />
+      <Field label="Farmer name (optional)" value={form.name} onChange={(v) => setForm({ ...form, name: v })} placeholder="e.g. Ramesh Patel" />
+      <p className="-mt-2 text-[12px] text-ink-muted">The farm gets a code from its state, such as TG_Farm_001. You can add or change the farmer&apos;s name later.</p>
       <label className="flex flex-col gap-1.5">
         <span className="text-xs text-ink-2">Crop</span>
         <CropSelect crops={crops} loading={cropsLoading} value={form.crop} onChange={(crop) => setForm({ ...form, crop })} />

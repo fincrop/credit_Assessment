@@ -11,6 +11,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { connectToDatabase } from '../../../../lib/mongodb';
+import { canSeeRecord, jobOwnerFilter } from '../../../../lib/ownerScope';
 import { verifyJWT } from '../../../../lib/jwt';
 
 export const TARGET_DB =
@@ -21,6 +22,9 @@ export const JOBS_COLLECTION = 'classification_jobs';
 export interface AuthedUser {
   id: string;
   email: string;
+  role?: string;
+  org_id?: string | null;
+  org_role?: 'head' | 'member' | null;
 }
 
 /** Resolve the caller, or the 401 to return. Never both. */
@@ -35,7 +39,15 @@ export async function requireUser(
   if (!payload?.email) {
     return { response: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }) };
   }
-  return { user: { id: String(payload.id ?? ''), email: String(payload.email) } };
+  return {
+    user: {
+      id: String(payload.id ?? ''),
+      email: String(payload.email),
+      role: payload.role,
+      org_id: payload.org_id ?? null,
+      org_role: payload.org_role ?? null,
+    },
+  };
 }
 
 export async function jobsCollection() {
@@ -57,22 +69,16 @@ export function pipelineHeaders(): Record<string, string> {
 }
 
 /**
- * A classification job is visible to the account that created it. There is no
- * farmer record to inherit ownership from, so this is the only check.
+ * A classification or monitoring job is visible to the account that created it,
+ * its organisation head, and Super Admin (the shared rule in lib/ownerScope).
  */
 export function ownedBy(job: Record<string, unknown>, user: AuthedUser): boolean {
-  return (
-    job.requested_by === user.email ||
-    (!!user.id && job.requested_by_user_id === user.id)
-  );
+  return canSeeRecord(user, job);
 }
 
 /** Mongo filter matching `ownedBy`. Used for list queries. */
 export function ownedByFilter(user: AuthedUser): Record<string, unknown> {
-  if (user.id) {
-    return { $or: [{ requested_by: user.email }, { requested_by_user_id: user.id }] };
-  }
-  return { requested_by: user.email };
+  return jobOwnerFilter(user);
 }
 
 export function typedRegionName(inputs: unknown): string {

@@ -154,6 +154,7 @@ export function LineChart({
   marks,
   format = (v: number) => v.toFixed(2),
   markers = false,
+  yTicks = 4,
 }: {
   series: Series[];
   height?: number;
@@ -165,6 +166,8 @@ export function LineChart({
   format?: (v: number) => string;
   /** Dots on every point. Off by default: only the latest and the hovered point are marked. */
   markers?: boolean;
+  /** About how many value labels on the y-axis (rounded to a clean step). */
+  yTicks?: number;
 }) {
   const xs = useMemo(
     () => Array.from(new Set(series.flatMap((s) => s.points.filter((p) => p.y != null).map((p) => p.x)))).sort(),
@@ -212,7 +215,7 @@ export function LineChart({
         onMouseLeave={onLeave}
       >
         <Backdrop bands={bands} marks={marks} sx={sx} x0={x0} x1={x1} H={H} />
-        {ticks(y0, y1).map((t) => (
+        {ticks(y0, y1, yTicks).map((t) => (
           <g key={t}>
             <line x1={PAD.l} x2={W - PAD.r} y1={sy(t)} y2={sy(t)} stroke={GRID} strokeWidth={1} />
             <text x={PAD.l - 6} y={sy(t) + 3} textAnchor="end" fontSize={11.5} fill={AXIS} style={{ fontFamily: 'var(--font-mono)' }}>{format(t)}</text>

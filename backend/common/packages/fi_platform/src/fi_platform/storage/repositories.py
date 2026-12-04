@@ -11,8 +11,8 @@ from typing import Generic, Optional, Type, TypeVar
 from pydantic import BaseModel
 
 from .collection import Collection, DuplicateId
-from .models import (Alert, GroundTruth, Lgd, Observation, ObservationKind, Parcel, ParcelRaster,
-                     ParcelSeasonState, ReviewStatus, VillageBaseline, utcnow)
+from .models import (Alert, EsgProject, EvidenceItem, GroundTruth, Lgd, Observation, ObservationKind, Parcel,
+                     ParcelRaster, ParcelSeasonState, ReviewStatus, VillageBaseline, utcnow)
 
 M = TypeVar("M", bound=BaseModel)
 
@@ -79,14 +79,29 @@ class ParcelRepository(_Repo[Parcel]):
         return self._many(filter_, sort=[("parcel_id", 1)])
 
     def for_tenant(self, tenant: str, status: Optional[str] = None, village: Optional[str] = None,
-                   limit: int = 200) -> list[Parcel]:
-        """A tenant's parcels for the operator console, newest first."""
+                   limit: int = 200, org_id: Optional[str] = None,
+                   registered_by: Optional[str] = None) -> list[Parcel]:
+        """A tenant's parcels for the operator console, newest first; optionally one
+        organisation's, or one login's."""
         filter_: dict = {"tenant": tenant}
         if status:
             filter_["status"] = status
         if village:
             filter_["lgd.village"] = village
+        if org_id:
+            filter_["org_id"] = org_id
+        if registered_by:
+            filter_["registered_by"] = registered_by
         return self._many(filter_, sort=[("created_at", -1)], limit=limit)
+
+    def assign_org(self, tenant: str, registered_by: str, org_id: Optional[str]) -> int:
+        """Move every parcel a login registered into an organisation (None: out of any). Count moved."""
+        moved = 0
+        for p in self.for_tenant(tenant, registered_by=registered_by, limit=100000):
+            if p.org_id != org_id and self._col.set_fields(p.parcel_id, {"org_id": org_id,
+                                                                         "updated_at": utcnow().isoformat()}):
+                moved += 1
+        return moved
 
     def retire(self, parcel_id: str) -> bool:
         return self._col.set_fields(parcel_id, {"status": "retired", "updated_at": utcnow().isoformat()})
@@ -238,3 +253,65 @@ class BaselineRepository(_Repo[VillageBaseline]):
         if year is not None:
             filter_["year"] = year
         return self._many(filter_, sort=[("as_of", 1)])
+
+
+class EsgProjectRepository(_Repo[EsgProject]):
+    """ESG & Carbon projects. Visibility follows the same organisation rule as parcels."""
+    model, id_field = EsgProject, "project_id"
+
+    def put(self, project: EsgProject) -> EsgProject:
+        old = self.get(project.project_id)
+        project = project.model_copy(update={
+            "created_at": old.created_at if old else project.created_at, "updated_at": utcnow()})
+        self._col.upsert(project.project_id, self._doc(project))
+        return project
+
+    def for_tenant(self, tenant: str, org_id: Optional[str] = None, created_by: Optional[str] = None,
+                   limit: int = 500) -> list[EsgProject]:
+        filter_: dict = {"tenant": tenant}
+        if org_id:
+            filter_["org_id"] = org_id
+        if created_by:
+            filter_["created_by"] = created_by
+        return self._many(filter_, sort=[("created_at", -1)], limit=limit)
+
+
+class EvidenceRepository(_Repo[EvidenceItem]):
+    """Evidence items of ESG projects. A re-run of a check supersedes the previous item
+    for the same project, parcel, framework and check; history is kept, never deleted."""
+    model, id_field = EvidenceItem, "evidence_id"
+
+    def put(self, item: EvidenceItem) -> EvidenceItem:
+        old = self.get(item.evidence_id)
+        item = item.model_copy(update={
+            "created_at": old.created_at if old else item.created_at, "updated_at": utcnow()})
+        self._col.upsert(item.evidence_id, self._doc(item))
+        return item
+
+    def add_check(self, item: EvidenceItem) -> EvidenceItem:
+        """Store a fresh check result and mark earlier results of the same check superseded."""
+        if item.check:
+            for prev in self.for_project(item.project_id, framework=item.framework, parcel_id=item.parcel_id,
+                                         check=item.check):
+                if prev.evidence_id != item.evidence_id:
+                    self._col.set_fields(prev.evidence_id, {"superseded": True, "updated_at": utcnow().isoformat()})
+        return self.put(item)
+
+    def for_project(self, project_id: str, framework: Optional[str] = None, parcel_id: Optional[str] = None,
+                    check: Optional[str] = None, include_superseded: bool = False,
+                    limit: int = 5000) -> list[EvidenceItem]:
+        filter_: dict = {"project_id": project_id}
+        if framework:
+            filter_["framework"] = framework
+        if parcel_id:
+            filter_["parcel_id"] = parcel_id
+        if check:
+            filter_["check"] = check
+        if not include_superseded:
+            filter_["superseded"] = False
+        return self._many(filter_, sort=[("created_at", -1)], limit=limit)
+
+    def review(self, evidence_id: str, status: str, reviewer: str, note: Optional[str] = None) -> bool:
+        return self._col.set_fields(evidence_id, {
+            "status": status, "reviewed_by": reviewer, "reviewed_at": utcnow().isoformat(),
+            "review_note": note, "updated_at": utcnow().isoformat()})

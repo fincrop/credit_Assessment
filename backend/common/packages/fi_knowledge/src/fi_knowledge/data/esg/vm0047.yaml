@@ -1,0 +1,152 @@
+# Verra VM0047 Afforestation, Reforestation and Revegetation, v1.1: project evidence checklist.
+#
+# Source: VM0047 v1.1 (active 14 May 2025) and Appendix 1 (performance method). Short
+# paraphrases with a section reference, never copied text; summary in
+# docs/methodologies/VM0047_v1.1.md. status: draft until a methodology specialist reviews it.
+# rs: "yes" platform evidence | "partly" satellite supports, records complete | "no" records / field only
+framework: vm0047
+name: Verra VM0047 Afforestation, reforestation and revegetation
+short: VM0047
+version: "v1.1 (active 14 May 2025)"
+status: draft
+lookback_years: 10            # area-based exclusion: managed forest at any time in the 10 years before the start
+commodities: [trees, agroforestry, bamboo, fruit trees]
+note: >-
+  Prepares evidence for an ARR project, including the remote-sensing stocking index used by
+  the area-based performance benchmark. Carbon stocks come from field plots; validation and
+  verification are done by an independent VVB; Zucarto never states credits.
+parameters:
+  census_max_units_per_ha: 50
+  census_max_woody_cover: 0.10
+  common_practice_max_adoption: 0.15     # census-based (§7.3.4)
+  pb_z_critical: 1.96                     # Appendix 1, Eq. A7
+  pb_min_project_plots: 30
+  match_max_sdm: 0.25                     # Appendix 1, Eq. A2
+  donor_pool_radius_km: 100
+requirements:
+  - id: VM47-APPROACH
+    ref: "§1, §4"
+    title: Approach chosen per area (area-based or census-based)
+    text: >-
+      Each instance meets one approach fully: census-based for at most 50 planting units per ha on
+      land whose use continues (e.g. bund trees on cropland); area-based otherwise. Mixed projects
+      keep a 10 m buffer between approaches.
+    evidence: [approach per plot, planting density plan]
+    rs: "partly"
+    check: woody_eligibility
+  - id: VM47-START
+    ref: "§4.1 (4)"
+    title: Project start date documented
+    text: The earlier of the start of site preparation or the land-use change date.
+    evidence: [site preparation record, dated photos, imagery]
+    rs: "partly"
+    field_task: Record the site-preparation start date with dated photos.
+  - id: VM47-FOREST10
+    ref: "§4.4.1 (1)"
+    title: Not managed forest in the 10 years before the start (area-based)
+    text: Land that met the managed-forest definition at any time in the 10 years before the start is excluded.
+    evidence: [forest and tree-loss history per plot]
+    rs: "yes"
+    check: land_history
+  - id: VM47-WOODY
+    ref: "§4.3 (8), §6.2"
+    title: Pre-existing woody cover under 10% (census-based, zero baseline)
+    text: >-
+      Census-based instances need under 10% pre-existing woody cover and/or continuous cropping,
+      settlements or other land; then the baseline is zero.
+    evidence: [tree-cover share per plot, cropping history]
+    rs: "yes"
+    check: woody_eligibility
+  - id: VM47-CROPPING
+    ref: "§4.3 (8b), footnote 4"
+    title: Continuous cropping for 10 years or more (census-based, where used)
+    text: The same crop grown year after year with no fallow longer than one season, over at least 10 years.
+    evidence: [season history from satellite, farmer records]
+    rs: "partly"
+    check: stocking_index
+    field_task: Collect a farmer attestation of continuous cropping for the last 10 years.
+  - id: VM47-PREP
+    ref: "§4.2 (2b iii), §4.4"
+    title: Site preparation did not clear, burn or disturb vegetation
+    text: >-
+      Evidence that preparation did not clear, burn or mechanically disturb existing vegetation in a
+      way that cuts monitored pools; no timber harvest or degradation of native ecosystems.
+    evidence: [georeferenced photos, survey, satellite imagery, attestation]
+    rs: "partly"
+    check: land_history
+    field_task: Take georeferenced photos before and after site preparation.
+  - id: VM47-T0
+    ref: "§4.2 (2)"
+    title: t = 0 carbon stocks for all significant pools
+    text: >-
+      Established within two years of the start (before, if site preparation starts the project).
+      Remote sensing may set t = 0 only for pre-existing woody biomass.
+    evidence: [field plot measurements, pre-existing woody biomass estimate]
+    rs: "partly"
+    field_task: Measure the t = 0 field plots for every significant carbon pool.
+  - id: VM47-CENSUS
+    ref: "§4.3 (3)-(7)"
+    title: Census of planting units (census-based)
+    text: >-
+      Complete census at t = 0 sets N; each unit located by GPS (spacing at least the GPS accuracy) or a
+      durable tag; at most 50 live units per ha, dispersed; units not found count as dead.
+    evidence: [planting-unit points with IDs, census date]
+    rs: "no"
+    field_task: Upload the planting-unit census (GPS points with unit IDs and species).
+  - id: VM47-SI
+    ref: "Appendix 1, A1.4-A1.5"
+    title: Stocking index time series for project plots (area-based)
+    text: >-
+      An annual remote-sensing metric correlated with above-ground carbon, from a fixed low-cloud,
+      low-phenology window, at least for t = -10, between -8 and -1, and t = 0, then every year.
+    evidence: [annual stocking index per project plot with sensor and window]
+    rs: "yes"
+    check: stocking_index
+  - id: VM47-PB
+    ref: "§7.3.2, Appendix 1 Eq. A5-A8"
+    title: Performance benchmark (area-based)
+    text: >-
+      Matched control plots within 100 km (same ecoregion, jurisdiction, tenure, incentive context);
+      weighted regression slopes of SI for controls and project; Z test (|Z| >= 1.96); PB = 1 when not
+      significant, else slope_control / slope_project; removals scale by (1 - PB) (Eq. 32).
+    evidence: [control plot set and weights, slopes, Z, PB]
+    rs: "partly"
+    check: performance_benchmark
+    field_task: >-
+      Provide the jurisdiction, ecoregion, tenure and incentive-programme layers used to build the
+      donor pool; Zucarto computes the slopes, Z and PB.
+  - id: VM47-LEGAL
+    ref: "§7.3.1"
+    title: Regulatory surplus
+    text: Planting is not required by law or regulation.
+    evidence: [legal review note]
+    rs: "no"
+    field_task: Record a short legal review of tree-planting obligations for the land.
+  - id: VM47-INVEST
+    ref: "§7.3.3"
+    title: Investment analysis (VT0008 Step 3)
+    text: Benchmark or investment comparison analysis; always required for census-based projects.
+    evidence: [VT0008 investment analysis]
+    rs: "no"
+    field_task: Prepare the investment analysis.
+  - id: VM47-COMMON
+    ref: "§7.3.4"
+    title: Not common practice (under 15% adoption, census-based)
+    text: Adoption by similar landowners without carbon finance under 15%, from a survey or public statistics no older than 5 years.
+    evidence: [landowner survey or public statistics]
+    rs: "no"
+    field_task: Run or cite a survey of similar landowners in the district.
+  - id: VM47-LEAK
+    ref: "§8.4, VMD0054"
+    title: Leakage (area-based)
+    text: Activity-shifting and market leakage under VMD0054; never assumed de minimis.
+    evidence: [pre-project land use and production records]
+    rs: "partly"
+    field_task: Record the pre-project agricultural use and production of each area-based plot.
+  - id: VM47-PLOTS
+    ref: "§8.2, §8.5"
+    title: Field biomass plots and uncertainty
+    text: Plot-based sampling of woody biomass with allometry, scaled by area (or by N for census), with sampling uncertainty.
+    evidence: [plot measurements, allometric equations, uncertainty calculation]
+    rs: "no"
+    field_task: Upload the biomass plot measurements and the allometric equations used.

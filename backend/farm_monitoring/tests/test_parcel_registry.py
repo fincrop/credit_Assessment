@@ -250,3 +250,100 @@ def test_app_mounts_the_parcel_routes():
     src = (Path(parcels_api.__file__).resolve().parents[1] / "app.py").read_text(encoding="utf-8")   # the gateway
     assert "app.include_router(farm_monitoring_router, dependencies=[Depends(verify_service_key)])" in src
     ast.parse(src)
+
+
+# ------------------------------------------------------------------ organisations (who sees which parcel)
+def _asgi(app, method, path, body=None, headers=None):
+    """One request through the ASGI app without httpx: proves the scope headers reach the endpoint."""
+    import asyncio
+    import json as _json
+
+    raw = _json.dumps(body).encode() if body is not None else b""
+    hdrs = [(b"content-type", b"application/json")] + [(k.lower().encode(), v.encode()) for k, v in (headers or {}).items()]
+    path_only, _, query = path.partition("?")
+    scope = {"type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1", "method": method, "scheme": "http",
+             "path": path_only, "raw_path": path_only.encode(), "query_string": query.encode(), "headers": hdrs,
+             "server": ("test", 80), "client": ("test", 1), "root_path": ""}
+    out = {"status": None, "body": b""}
+    sent = {"done": False}
+
+    async def receive():
+        if sent["done"]:
+            return {"type": "http.disconnect"}
+        sent["done"] = True
+        return {"type": "http.request", "body": raw, "more_body": False}
+
+    async def send(msg):
+        if msg["type"] == "http.response.start":
+            out["status"] = msg["status"]
+        elif msg["type"] == "http.response.body":
+            out["body"] += msg.get("body", b"")
+
+    asyncio.run(app(scope, receive, send))
+    return out["status"], (_json.loads(out["body"]) if out["body"] else None)
+
+
+def _org_app(store):
+    app = FastAPI()
+    app.include_router(parcels_api.router)
+    app.include_router(parcels_api.status_router)
+    app.dependency_overrides[parcels_api.get_storage] = lambda: store
+    app.dependency_overrides[parcels_api.get_land_cover] = lambda: _lc("pass")
+    app.dependency_overrides[parcels_api.get_suggester] = lambda: (lambda lat, lon, area: None)
+    return app
+
+
+EXEC_A = {"X-Actor": "exec.a@bank.in", "X-Actor-Org": "org_bank", "X-Scope-Org": "org_bank", "X-Scope-User": "exec.a@bank.in"}
+EXEC_B = {"X-Actor": "exec.b@bank.in", "X-Actor-Org": "org_bank", "X-Scope-Org": "org_bank", "X-Scope-User": "exec.b@bank.in"}
+HEAD = {"X-Actor": "head@bank.in", "X-Actor-Org": "org_bank", "X-Scope-Org": "org_bank"}
+OTHER_ORG = {"X-Actor": "head@agri.in", "X-Actor-Org": "org_agri", "X-Scope-Org": "org_agri"}
+
+
+def test_executives_see_their_own_parcels_and_the_head_sees_the_organisation():
+    store = memory_storage()
+    app = _org_app(store)
+    st, a = _asgi(app, "POST", "/v1/parcels", {"external_ref": "a-1", "geometry": VIABLE_PLOT, "area_ha": 0.64}, EXEC_A)
+    assert st == 201
+    st, b = _asgi(app, "POST", "/v1/parcels", {"external_ref": "b-1", "geometry": _square(80, x0=X0 + 0.01), "area_ha": 0.64}, EXEC_B)
+    assert st == 201
+    stored = store.parcels.get(a["parcel_id"])
+    assert stored.org_id == "org_bank" and stored.registered_by == "exec.a@bank.in"
+
+    refs = lambda h: sorted(p["external_ref"] for p in _asgi(app, "GET", "/v1/parcels", headers=h)[1]["parcels"])  # noqa: E731
+    assert refs(EXEC_A) == ["a-1"]
+    assert refs(EXEC_B) == ["b-1"]
+    assert refs(HEAD) == ["a-1", "b-1"]
+    assert refs(OTHER_ORG) == []
+    assert refs({}) == ["a-1", "b-1"]                                   # Super Admin: no scope headers
+
+    assert _asgi(app, "GET", f"/v1/parcels/{a['parcel_id']}", headers=EXEC_B)[0] == 404
+    assert _asgi(app, "GET", f"/v1/parcels/{a['parcel_id']}", headers=OTHER_ORG)[0] == 404
+    assert _asgi(app, "GET", f"/v1/parcels/{a['parcel_id']}", headers=HEAD)[0] == 200
+
+
+def test_a_name_taken_by_another_organisation_is_refused_without_revealing_it():
+    store = memory_storage()
+    app = _org_app(store)
+    _asgi(app, "POST", "/v1/parcels", {"external_ref": "same", "geometry": VIABLE_PLOT, "area_ha": 0.64}, EXEC_A)
+    st, body = _asgi(app, "POST", "/v1/parcels", {"external_ref": "same", "geometry": VIABLE_PLOT, "area_ha": 0.64}, OTHER_ORG)
+    assert st == 409 and "parcel_id" not in (body or {})
+
+
+def test_runs_only_start_on_visible_parcels():
+    store = memory_storage()
+    app = _org_app(store)
+    _, a = _asgi(app, "POST", "/v1/parcels", {"external_ref": "a-1", "geometry": VIABLE_PLOT, "area_ha": 0.64}, EXEC_A)
+    st, _ = _asgi(app, "POST", "/v1/farm-monitoring/runs", {"parcel_ids": [a["parcel_id"]]}, OTHER_ORG)
+    assert st == 404
+
+
+def test_assign_org_moves_a_logins_parcels_and_is_admin_only():
+    store = memory_storage()
+    app = _org_app(store)
+    _, a = _asgi(app, "POST", "/v1/parcels", {"external_ref": "a-1", "geometry": VIABLE_PLOT, "area_ha": 0.64},
+                 {"X-Actor": "solo@x.in", "X-Scope-User": "solo@x.in"})
+    assert store.parcels.get(a["parcel_id"]).org_id is None
+    assert _asgi(app, "POST", "/v1/parcels/assign-org", {"registered_by": "solo@x.in", "org_id": "org_bank"}, HEAD)[0] == 403
+    st, out = _asgi(app, "POST", "/v1/parcels/assign-org", {"registered_by": "solo@x.in", "org_id": "org_bank"})
+    assert st == 200 and out["moved"] == 1
+    assert store.parcels.get(a["parcel_id"]).org_id == "org_bank"

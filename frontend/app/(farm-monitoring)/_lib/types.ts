@@ -3,6 +3,10 @@
 export interface ParcelView {
   parcel_id: string;
   external_ref?: string | null;
+  /** Readable farm name, unique per client: state code + number, e.g. "TG_Farm_001". */
+  farm_code?: string | null;
+  /** The farmer's name, when given; editable on the farm page. */
+  farmer_name?: string | null;
   status: 'active' | 'pending_boundary' | 'rejected' | 'retired' | string;
   boundary_confirmed: boolean;
   source: string;
@@ -27,6 +31,9 @@ export interface ParcelSummary {
   risk_windows_upcoming: number;
   risk_windows_season: number;
   as_of?: string;
+  /** The crop season the pipeline monitored this farm in, and its starting year. */
+  season?: string | null;
+  season_year?: number | null;
   stage?: string | null;
   das?: number | null;
   crop_observed?: string | null;
@@ -268,7 +275,17 @@ export interface Frame {
   stage?: string | null;
   sensor?: string | null;
   clear_fraction?: number | null;
+  /** Cloud gaps on this farm were filled (field level + spatial pattern); display only. */
+  imputed?: boolean;
+  quality?: { kind: 'partial' | 'heavy' | 'invalid_optical' | string; confidence: number } | null;
 }
+
+/** How a cloud-filled image was made, in plain words. */
+export const GAP_FILL_LABELS: Record<string, string> = {
+  partial: 'cloudy patches filled',
+  heavy: 'mostly cloudy, re-estimated',
+  invalid_optical: 'unreliable image, re-estimated',
+};
 
 export interface WeatherEvent {
   type: 'heavy_rain' | 'heat' | 'dry_spell' | string;

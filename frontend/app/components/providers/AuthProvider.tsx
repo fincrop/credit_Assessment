@@ -11,6 +11,9 @@ export interface AuthUser {
     email: string;
     name: string;
     role: string;
+    org_id?: string | null;
+    org_role?: 'head' | 'member' | null;
+    org_name?: string | null;
 }
 
 interface AuthContextType {

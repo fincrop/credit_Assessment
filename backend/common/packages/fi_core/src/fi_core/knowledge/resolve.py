@@ -134,7 +134,10 @@ class Library:
         # A perennial crop has one season whatever was asked for.
         season = "perennial" if all(p.perennial for p in chain) else \
             (season or self._infer_season(chain, sowing_date or as_of))
-        if not any(season in p.seasons for p in chain) and season != "perennial":
+        # An explicit "perennial" request is only an answer for a perennial crop: an annual
+        # (potato asked for as perennial) must say so, not borrow perennial treatment.
+        perennial_crop = all(p.perennial for p in chain)
+        if not any(season in p.seasons for p in chain) and not (season == "perennial" and perennial_crop):
             return ResolvedPack(canon, crop, season, location,
                                 readiness="L0", readiness_reason="season_not_in_library")
 

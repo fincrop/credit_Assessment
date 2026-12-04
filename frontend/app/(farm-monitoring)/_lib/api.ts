@@ -11,6 +11,10 @@ export async function fmApi<T>(path: string, init?: RequestInit): Promise<T> {
   return body as T;
 }
 
+export function patchJson<T>(path: string, body: unknown): Promise<T> {
+  return fmApi<T>(path, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+}
+
 export function postJson<T>(path: string, body: unknown): Promise<T> {
   return fmApi<T>(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 }

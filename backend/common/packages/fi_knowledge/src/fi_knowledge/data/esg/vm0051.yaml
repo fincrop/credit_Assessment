@@ -1,0 +1,171 @@
+# Verra VM0051 Improved Management in Rice Production Systems, v1.1: project evidence checklist.
+#
+# Source: VM0051 v1.1 (active 14 Jul 2026), sections as cited. Short paraphrases with a
+# section reference, never copied text; summary in docs/methodologies/VM0051_v1.1.md.
+# status: draft until reviewed by a methodology specialist against the PDF.
+# rs: "yes" platform evidence | "partly" satellite supports, records complete | "no" records / field only
+framework: vm0051
+name: Verra VM0051 Improved rice management
+short: VM0051
+version: "v1.1 (active 14 Jul 2026)"
+status: draft
+lookback_years: 10            # condition 5: no native-ecosystem clearing in the 10 years before the start
+commodities: [rice]
+note: >-
+  Prepares evidence for a VM0051 project and indicative QA3 estimates. Validation and
+  verification are done by an independent VVB; Zucarto never states credits.
+parameters:                   # QA3 defaults (§8.2.3, §9.1), IPCC 2019 Refinement Vol. 4 Ch. 5
+  sf_water:                   # SCw, Table 5.12 (Updated)
+    continuous: 1.00
+    single_drainage: 0.71
+    multiple_drainage: 0.55   # includes AWD
+  sf_preseason:               # SCp, Table 5.13 (Updated)
+    not_flooded_lt_180d: 1.00 # double cropping
+    not_flooded_gt_180d: 0.89 # single cropping
+  # EFc, Table 5.11 (Updated), kg CH4/ha/day for continuously flooded fields without organic
+  # amendments. Country-specific first; Tier 1 regional / global only for projects <= 60 000 t/yr.
+  # Values are from the 2019 Refinement as read for this checklist: confirm against the table.
+  efc_tier1:
+    south_asia: 0.85
+    global: 1.19
+  # CFOA, Table 5.14 (Updated): conversion factor per organic amendment (confirm against the table).
+  cf_organic:
+    straw_lt_30d: 1.00          # straw incorporated less than 30 days before cultivation
+    straw_gt_30d: 0.19          # straw incorporated more than 30 days before cultivation
+    compost: 0.17
+    farmyard_manure: 0.21
+    green_manure: 0.45
+  gwp_ch4_default: 28           # IPCC AR5 GWP100; the VCS Standard in force decides the value to use
+  baseline_straw_t_ha: 5      # Eq. 7 footnote: 5 t/ha straw assumed for the baseline
+  small_project_t_co2e_yr: 60000
+  small_project_uncertainty: 0.15   # §8.5: QA3 projects <= 60 000 t/yr use a 15% deduction
+requirements:
+  - id: VM51-ACT
+    ref: "§4 (1)"
+    title: A main activity that cuts methane from flooded soil
+    text: >-
+      At least one of single drainage / shorter flooded period, alternate wetting and drying
+      (AWD), or direct-seeded rice (DSR); optional extras may be added.
+    evidence: [practice plan per field, farmer logbook, radar water-regime series]
+    rs: "partly"
+    check: rice_water_regime
+    field_task: >-
+      Record dry-period dates and the field water-tube depth for each AWD field (farmer logbook),
+      at least for the fields where the radar revisit is too sparse to see 4–5 day dry periods.
+  - id: VM51-QTY
+    ref: "§4 (2)"
+    title: Quantity changes above 5% of the look-back average
+    text: Adjustments such as fertiliser or fuel rates must exceed 5% of the historical average to count.
+    evidence: [input records for the look-back and project years]
+    rs: "no"
+    field_task: Upload fertiliser and fuel records for each look-back year and the project year.
+  - id: VM51-IRR
+    ref: "§4 (3)"
+    title: Controlled irrigation and drainage
+    text: Fields can be flooded and drained on purpose, so the planned water regime can be achieved.
+    evidence: [irrigation source and drainage description, field photos]
+    rs: "partly"
+    field_task: Photograph the irrigation inlet and drainage outlet of each field and note the water source.
+  - id: VM51-LEGAL
+    ref: "§4 (4), §7.1"
+    title: No local restriction; regulatory surplus
+    text: The activities are not restricted locally and are not required by law (regulatory surplus).
+    evidence: [legal review note]
+    rs: "no"
+    field_task: Record a short legal review stating that AWD / DSR is neither required nor prohibited in the state.
+  - id: VM51-CLEAR
+    ref: "§4 (5)"
+    title: No clearing of native ecosystems in the last 10 years
+    text: The project area was not cleared of native ecosystems in the 10 years before the start date.
+    evidence: [forest and tree-loss history per field]
+    rs: "yes"
+    check: land_history
+  - id: VM51-SEASONS
+    ref: "§4 (6)"
+    title: Same number of rice seasons per year as in the look-back period
+    text: Fields keep the number of rice cultivation periods per year (no shift from three to two seasons).
+    evidence: [season count per year from satellite, farmer records]
+    rs: "yes"
+    check: rice_water_regime
+  - id: VM51-EXCL
+    ref: "§4 (7)-(10)"
+    title: Not an excluded system or practice
+    text: >-
+      Not upland, rainfed, deep-water or non-irrigated lowland rice; no practice that lowers soil
+      carbon; no off-season management change (except avoided burning, shorter pre-season flood on
+      rice-only fields); no biochar removal claims.
+    evidence: [water regime record, residue and manure practice record]
+    rs: "partly"
+    check: rice_water_regime
+  - id: VM51-BASE
+    ref: "§6, Table 2, Box 1"
+    title: Baseline schedule from a look-back period of at least 3 years
+    text: >-
+      Per field: water regime, planting and harvest dates, seeding practice, tillage and residue
+      (including burning), nitrogen, amendments, liming and fuel, for each look-back year. One year
+      of single drainage makes single drainage the baseline for every year.
+    evidence: [records, remote sensing, farmer attestation, regional census, in that order]
+    rs: "partly"
+    check: rice_water_regime
+    field_task: Collect a signed (or app-recorded) farmer attestation of the look-back practices for each field.
+  - id: VM51-ADD
+    ref: "§7.2"
+    title: Barrier and/or investment analysis (VT0008)
+    text: Show the activities face barriers or are not financially attractive without carbon revenue.
+    evidence: [VT0008 analysis]
+    rs: "no"
+    field_task: Prepare the VT0008 barrier or investment analysis.
+  - id: VM51-COMMON
+    ref: "§7.3"
+    title: Not common practice (20% or less adoption)
+    text: Each activity has 20% or less adoption in the region (state level), from census, literature, surveys or remote sensing.
+    evidence: [regional adoption statistics or regional remote-sensing mapping]
+    rs: "partly"
+    field_task: Attach state-level adoption data for AWD / DSR (census, IRRI or university surveys).
+  - id: VM51-AREA
+    ref: "§9.2 (Ai)"
+    title: Area of each quantification unit, every season
+    text: Area by GIS, survey or geo-registered satellite or aerial imagery, in hectares.
+    evidence: [field boundaries and areas]
+    rs: "yes"
+    check: geolocation
+  - id: VM51-LT
+    ref: "§9.2 (Lt)"
+    title: Cultivation period length, every season
+    text: Days from land preparation until the later of harvest or post-season drainage.
+    evidence: [radar / optical season dates, farmer records]
+    rs: "partly"
+    check: rice_water_regime
+  - id: VM51-QA3
+    ref: "§8.2.3, §8.5"
+    title: Emission reductions estimate
+    text: >-
+      QA3 default factors (projects up to 60 000 t CO2e a year may use IPCC Tier 1 global or
+      regional factors and a 15% uncertainty deduction); QA1 model or QA2 chambers otherwise.
+    evidence: [calculation with inputs, factors and sources]
+    rs: "partly"
+    field_task: Confirm the emission factor source (country-specific preferred) and GWP from the current VCS Standard.
+  - id: VM51-BURN
+    ref: "§5, §8.2.5"
+    title: Residue burning, baseline and project
+    text: Whether rice straw was burned, and the burned area, in the look-back and project years.
+    evidence: [burn-scar / fire detections, farmer record]
+    rs: "partly"
+    check: residue_burning
+    field_task: Record whether straw was burned each season and attach photos of residue handling.
+  - id: VM51-TRAIN
+    ref: "§9.3.2"
+    title: Farmer training and technical support documented
+    text: Training covering every activity used, documented for validation and verification.
+    evidence: [training protocol, attendance, visit records]
+    rs: "no"
+    field_task: Upload the training protocol and attendance sheets.
+  - id: VM51-PLAN
+    ref: "§9.3.1"
+    title: Monitoring plan with QA/QC and archiving
+    text: >-
+      Tasks, boundary, parameters, sampling, 10-year baseline re-evaluation, QA/QC, archiving for
+      two years after the last crediting period, roles; expert recommendations recorded.
+    evidence: [monitoring plan document, this evidence register]
+    rs: "partly"
+    field_task: Write the monitoring plan; the evidence register export supplies the data inventory.

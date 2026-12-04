@@ -5,8 +5,10 @@ same value and the season shows as colours moving up and back down. A value on a
 class edge takes the higher class. Cloud-masked / no-data pixels inside the farm are
 grey (#BDBDBD).
 
-Each class is (lower edge, colour, class name, what it means in the field); the first
-class has no lower edge. Products the template does not name map onto it:
+Each class is (lower edge, colour, class name, what the value says about the canopy or
+surface); the first class has no lower edge. Meanings describe cover only, never a crop
+stage: a low value can be a young crop, a thin patch or a harvested strip, and the
+dashboard takes the stage from the crop calendar, not from the colour. Products the template does not name map onto it:
   * ``stress_class`` (the engine's per-pixel class) uses the Stress ramp;
   * ``anomaly`` (NDVI z-score against same-crop fields) uses the Stress colours on the
     engine's own z thresholds (-1 mild, -1.5 moderate, -2 severe).
@@ -21,20 +23,20 @@ Ramp = list[tuple[Optional[float], str, str, str]]
 
 RAMPS: dict[str, dict] = {
     "ndvi": {"name": "NDVI", "units": "", "classes": [
-        (None, "#7F5F35", "Bare / harvested", "Bare soil at sowing, stubble after harvest"),
-        (0.15, "#BF9A5C", "Very sparse", "Emergence, or dry senescent crop near harvest"),
-        (0.30, "#CFE585", "Sparse", "Early vegetative, or yellowing at maturity"),
-        (0.45, "#A8D68C", "Moderate", "Tillering and canopy building"),
-        (0.60, "#4FAE48", "Good", "Full canopy"),
-        (0.75, "#1E7A34", "Peak", "Peak biomass, heading and flowering"),
+        (None, "#7F5F35", "Bare / harvested", "Bare soil or crop residue"),
+        (0.15, "#BF9A5C", "Very sparse", "Very little green cover"),
+        (0.30, "#CFE585", "Sparse", "Thin green cover, soil shows through"),
+        (0.45, "#A8D68C", "Moderate", "Partial green canopy"),
+        (0.60, "#4FAE48", "Good", "Dense green canopy"),
+        (0.75, "#1E7A34", "Peak", "Very dense, vigorous canopy"),
     ]},
     "ndre": {"name": "NDRE", "units": "", "classes": [
         (None, "#A63A2B", "Very low", "Bare soil or almost no chlorophyll"),
-        (0.10, "#E07B39", "Low", "Nitrogen deficient or very young crop"),
-        (0.20, "#F2C94C", "Moderate", "Developing canopy, check nutrition"),
-        (0.30, "#B5D95A", "Adequate", "Healthy vegetative growth"),
+        (0.10, "#E07B39", "Low", "Little chlorophyll: young or nitrogen-short canopy"),
+        (0.20, "#F2C94C", "Moderate", "Moderate chlorophyll"),
+        (0.30, "#B5D95A", "Adequate", "Adequate chlorophyll"),
         (0.40, "#4FAE48", "Good", "Strong chlorophyll content"),
-        (0.50, "#1E7A34", "High", "Dense, well-fed canopy at peak"),
+        (0.50, "#1E7A34", "High", "Very high chlorophyll, dense canopy"),
     ]},
     "ndmi": {"name": "NDMI", "units": "", "classes": [
         (None, "#8C5A2B", "Very dry", "Dry bare soil, severe water deficit"),
@@ -53,19 +55,19 @@ RAMPS: dict[str, dict] = {
         (0.30, "#0B3A7A", "Open water", "Ponds, canals, deep flood"),
     ]},
     "vv": {"name": "Soil wetness (radar)", "units": "dB", "classes": [
-        (None, "#0F1B3D", "Very low", "Standing water or very smooth bare soil (sowing)"),
-        (-18.0, "#2B4C8C", "Low", "Young crop, sparse cover"),
-        (-15.0, "#3F8FB5", "Medium-low", "Vegetative growth"),
-        (-12.0, "#6CC3A0", "Medium", "Full canopy"),
-        (-9.0, "#D9E36B", "High", "Peak canopy or wet soil"),
+        (None, "#0F1B3D", "Very low", "Standing water or smooth bare soil"),
+        (-18.0, "#2B4C8C", "Low", "Sparse cover or dry soil"),
+        (-15.0, "#3F8FB5", "Medium-low", "Moderate cover"),
+        (-12.0, "#6CC3A0", "Medium", "Full cover or moist soil"),
+        (-9.0, "#D9E36B", "High", "Dense cover or wet soil"),
         (-6.0, "#F6B73C", "Very high", "Very rough, wet or built-up surface"),
     ]},
     "vh": {"name": "Biomass (radar)", "units": "dB", "classes": [
-        (None, "#2A0A3D", "Very low", "Bare or flooded soil (sowing)"),
-        (-26.0, "#5B1A6B", "Low", "Emergence"),
-        (-23.0, "#9B2C7E", "Medium-low", "Early vegetative"),
-        (-20.0, "#D9507A", "Medium", "Canopy building"),
-        (-17.0, "#F28C5E", "High", "Peak biomass"),
+        (None, "#2A0A3D", "Very low", "Bare or flooded soil"),
+        (-26.0, "#5B1A6B", "Low", "Little crop mass"),
+        (-23.0, "#9B2C7E", "Medium-low", "Light crop mass"),
+        (-20.0, "#D9507A", "Medium", "Moderate crop mass"),
+        (-17.0, "#F28C5E", "High", "High crop mass"),
         (-14.0, "#FCD58A", "Very high", "Very dense or lodged crop"),
     ]},
     # NDVI z-score against same-crop fields at the same crop age, on the Stress colours.

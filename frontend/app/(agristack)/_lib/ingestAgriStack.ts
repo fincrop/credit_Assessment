@@ -8,12 +8,12 @@ import {
   buildFarmInfoDocument,
   normalizeAgriStackLands,
 } from '../../lib/farmInfoSchema';
-import { ownerFilter } from '../../lib/ownerScope';
+import { ownerFilter, scopeOf, type ScopeUser } from '../../lib/ownerScope';
 
 const COLLECTION = 'farm_info';
 const FARMER_FARMS = 'farmer_farms';
 
-export type Ownership = { created_by: string; user_id: string };
+export type Ownership = { created_by: string; user_id: string; org_id?: string };
 
 function normalizeArray(v: unknown): unknown[] {
   if (!v) return [];
@@ -183,6 +183,7 @@ export function extractFarmersFromPayload(
         status: 'active',
         created_by: ownership.created_by,
         user_id: ownership.user_id,
+        org_id: ownership.org_id ?? null,
         created_at: new Date(),
         updated_at: new Date(),
       });
@@ -233,7 +234,7 @@ export async function upsertFarmersFromDocs(
   db: Db,
   farmersToInsert: Record<string, unknown>[],
   ownership: Ownership,
-  jwtUser: { id: string; email: string }
+  jwtUser: ScopeUser
 ): Promise<{
   farmer_ids: string[];
   created: string[];
@@ -262,11 +263,15 @@ export async function upsertFarmersFromDocs(
         ...rest
       } = doc as Record<string, unknown> & { created_at?: Date; _id?: unknown };
 
+      // Super Admin refreshing a client's farmer keeps the client as owner: ownership is
+      // only written when the record is new.
+      const keepOwner = scopeOf(jwtUser) === 'all';
+      const owner = { created_by: ownership.created_by, user_id: ownership.user_id, org_id: ownership.org_id ?? null };
+      const { created_by: _cb, user_id: _uid, org_id: _oid, ...restNoOwner } = rest as Record<string, unknown>;
       const ownedDoc = {
-        ...rest,
+        ...restNoOwner,
         farmer_id: farmerId,
-        created_by: ownership.created_by,
-        user_id: ownership.user_id,
+        ...(keepOwner ? {} : owner),
         updated_at: new Date(),
       };
 
@@ -274,7 +279,7 @@ export async function upsertFarmersFromDocs(
         { farmer_id: farmerId },
         {
           $set: ownedDoc,
-          $setOnInsert: { created_at: docCreatedAt || new Date() },
+          $setOnInsert: { created_at: docCreatedAt || new Date(), ...(keepOwner ? owner : {}) },
         },
         { upsert: true }
       );
@@ -320,7 +325,8 @@ export async function upsertFarmersFromDocs(
         ...ownership,
       };
       if (existingMirror) {
-        await farmerFarms.updateOne({ _id: existingMirror._id }, { $set: mirrorFields });
+        const { created_by: _c, user_id: _u, org_id: _o, ...noOwner } = mirrorFields as Record<string, unknown>;
+        await farmerFarms.updateOne({ _id: existingMirror._id }, { $set: keepOwner ? noOwner : mirrorFields });
       } else {
         await farmerFarms.insertOne({
           ...mirrorFields,

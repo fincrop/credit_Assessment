@@ -74,6 +74,7 @@ export async function POST(req: NextRequest) {
       total_area_ha: areas.reduce((s, a) => s + (Number(a.area_ha) || 0), 0),
       requested_by: auth.user.email,
       requested_by_user_id: auth.user.id,
+      ...(auth.user.org_id ? { org_id: auth.user.org_id } : {}),
       created_at: now,
       updated_at: now,
     };

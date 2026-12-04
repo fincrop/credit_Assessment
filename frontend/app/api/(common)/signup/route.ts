@@ -59,7 +59,10 @@ export async function POST(request: NextRequest) {
       email,
       password: hashed,
       name,
-      role: 'user',
+      // A new sign-up waits for a Super Admin to give it a role and an organisation
+      // (Administration › Organisations & users). It sees nothing until then.
+      role: 'pending',
+      active: true,
       createdAt: now,
       updatedAt: now,
     });
@@ -68,7 +71,7 @@ export async function POST(request: NextRequest) {
       id: insert.insertedId.toString(),
       email,
       name,
-      role: 'user',
+      role: 'pending',
     };
 
     const token = await signJWT(user);

@@ -54,6 +54,7 @@ COPY backend/classification_monitoring/classification_export.py /app/backend/cla
 COPY backend/classification_monitoring/monitoring_runner.py /app/backend/classification_monitoring/monitoring_runner.py
 COPY backend/classification_monitoring/monitoring_export.py /app/backend/classification_monitoring/monitoring_export.py
 COPY backend/farm_monitoring /app/backend/farm_monitoring
+COPY backend/esg_carbon /app/backend/esg_carbon
 
 # Render injects PORT (often 10000); bind 0.0.0.0 so the port scan succeeds.
 EXPOSE 10000

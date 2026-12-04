@@ -79,7 +79,8 @@ import sys
 sys.path[:0] = [{str(cwd)!r}, {str(cwd / "common")!r}] + [str(p) for p in {[str(pkgs / n / 'src') for n in ('fi_core', 'fi_knowledge', 'fi_platform')]!r}]
 import app as gateway
 paths = {{getattr(r, "path", "") for r in gateway.app.routes}}
-for p in ("/v1/jobs/assess", "/v1/report/{{farmer_id}}", "/v1/jobs/classify", "/v1/jobs/monitor", "/v1/parcels"):
+for p in ("/v1/jobs/assess", "/v1/report/{{farmer_id}}", "/v1/jobs/classify", "/v1/jobs/monitor", "/v1/parcels",
+          "/v1/esg/projects"):
     assert p in paths, (p, sorted(paths))
 from classification_monitoring import monitoring_runner as mr
 mr._monitoring_package()

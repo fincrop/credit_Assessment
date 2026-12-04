@@ -10,6 +10,11 @@ export function fmtDate(iso?: string | null, withYear = true): string {
   });
 }
 
+/** What people read as the farm's name: the readable code, then the client's own reference. */
+export function farmName(p?: { farm_code?: string | null; external_ref?: string | null; parcel_id?: string } | null): string {
+  return p?.farm_code || p?.external_ref || p?.parcel_id || '';
+}
+
 export function titleCase(s?: string | null): string {
   return s ? s.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()) : '—';
 }

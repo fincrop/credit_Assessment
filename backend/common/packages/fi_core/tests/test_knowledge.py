@@ -216,6 +216,14 @@ def test_perennial_crop_resolves_as_perennial_whatever_season_is_asked():
     assert r.season == "perennial" and r.readiness != "L0"
 
 
+def test_annual_crop_is_never_answered_as_perennial():
+    # Potato (rabi only) asked for as perennial -- the engine's fallback chain does this
+    # for a kharif-sown potato -- must not get perennial treatment (no curve, no stages).
+    r = default_library().resolve("potato", state="Gujarat", season="perennial")
+    assert r.readiness == "L0" and r.readiness_reason == "season_not_in_library"
+    assert default_library().resolve("potato", state="Gujarat", season="rabi").readiness != "L0"
+
+
 RAJKOT = dict(state="Gujarat", district="Rajkot")
 
 

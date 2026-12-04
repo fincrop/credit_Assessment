@@ -1,0 +1,110 @@
+# EU Deforestation Regulation (EUDR): due-diligence evidence checklist.
+#
+# Source: Regulation (EU) 2023/1115, as amended by Regulation (EU) 2025/2650 (application from
+# 30 Dec 2026 for large and medium operators; 30 Jun 2027 for micro and small outside timber)
+# and the Commission's May 2026 simplification package. Texts are short paraphrases with an
+# article reference, never copied text. status: draft until checked against the consolidated
+# regulation and the Commission's guidance by a reviewer.
+#
+# rs: what satellite data can establish for the requirement.
+#   yes    the platform can produce the evidence itself (geometry, land-cover history)
+#   partly satellite evidence supports it, a person or a document must complete it
+#   no     documents, records or field work only: the platform creates a task
+# check: the automatic check that produces evidence for it (esg_carbon/checks).
+framework: eudr
+name: EU Deforestation Regulation
+short: EUDR
+version: "Reg. (EU) 2023/1115 as amended by 2025/2650"
+status: draft
+cutoff_date: "2020-12-31"
+commodities: [cattle, cocoa, coffee, oil palm, rubber, soya, wood]
+note: >-
+  The platform prepares due-diligence evidence. It does not decide that a product is
+  deforestation-free or legal, and it does not file the due-diligence statement.
+requirements:
+  - id: EUDR-GEO
+    ref: "Art. 9(1)(d)"
+    title: Geolocation of every plot of land
+    text: >-
+      Latitude and longitude of all plots where the commodity was produced; a polygon for
+      plots above 4 ha (a point is enough at or below 4 ha), with at least six decimal places.
+    evidence: [plot geometry]
+    rs: "yes"
+    check: geolocation
+  - id: EUDR-DF
+    ref: "Art. 3(a), Art. 2(13)"
+    title: Deforestation-free since 31 December 2020
+    text: >-
+      The commodity was produced on land that has not been subject to deforestation after
+      31 December 2020 (for wood, also without forest degradation).
+    evidence: [forest map at the cut-off date, tree-cover loss since the cut-off, field check where flagged]
+    rs: "partly"
+    check: deforestation_free
+    field_task: >-
+      Visit the plot, photograph its boundary and current land use, and record when the
+      current crop was established, for every plot flagged as forest at the cut-off or with
+      tree-cover loss after it.
+  - id: EUDR-PERIOD
+    ref: "Art. 9(1)(e)"
+    title: Date or time range of production
+    text: The date or period in which the relevant commodity was harvested or produced.
+    evidence: [declared sowing and harvest dates, season record]
+    rs: "partly"
+    check: production_period
+  - id: EUDR-COUNTRY
+    ref: "Art. 9(1)(c)"
+    title: Country (and region) of production
+    text: The country of production and, where relevant, parts of it.
+    evidence: [plot location tagged to state and district]
+    rs: "yes"
+    check: geolocation
+  - id: EUDR-PRODUCT
+    ref: "Art. 9(1)(a)-(b)"
+    title: Product description and quantity
+    text: Description, trade name and type of product, and the net mass or volume or number of units.
+    evidence: [invoice or delivery note, product specification]
+    rs: "no"
+    field_task: Upload the invoices or delivery notes with the product description and quantity per plot or lot.
+  - id: EUDR-SUPPLY
+    ref: "Art. 9(1)(f)-(g)"
+    title: Suppliers and customers
+    text: Name, address and contact of every supplier and of the businesses the product was supplied to.
+    evidence: [supplier register, purchase records]
+    rs: "no"
+    field_task: Upload the supplier register linking each farmer or aggregator to their plots.
+  - id: EUDR-LEGAL
+    ref: "Art. 3(b), Art. 2(40), Art. 9(1)(h)"
+    title: Produced in line with the law of the country of production
+    text: >-
+      Information showing the commodity was produced according to the relevant legislation of
+      the country of production (land use rights, environment, labour, human rights, tax, trade).
+    evidence: [land record (AgriStack / RoR), permits, labour and tax compliance documents]
+    rs: "no"
+    field_task: Upload the land record (RoR or AgriStack land extract) and any permits for each plot.
+  - id: EUDR-RISK
+    ref: "Art. 10"
+    title: Risk assessment
+    text: >-
+      Assess the risk that the products are non-compliant, using the criteria the regulation
+      lists (country risk level, presence of forests, complexity of the supply chain, and others).
+    evidence: [this evidence register, country benchmark, supply-chain map]
+    rs: "partly"
+    field_task: Record the risk assessment conclusion and who approved it.
+  - id: EUDR-MITIGATE
+    ref: "Art. 11"
+    title: Risk mitigation where risk is not negligible
+    text: >-
+      Where the risk is not negligible, adopt mitigation (more information, independent surveys
+      or audits, other measures) until it is negligible.
+    evidence: [field verification reports, independent audit]
+    rs: "partly"
+    field_task: For every flagged plot, attach the field verification or audit that resolves it.
+  - id: EUDR-DDS
+    ref: "Art. 4(2), Art. 33"
+    title: Due-diligence statement
+    text: >-
+      The operator submits a due-diligence statement through the EU information system before
+      placing the product on the market or exporting it.
+    evidence: [statement reference number]
+    rs: "no"
+    field_task: Record the due-diligence statement reference once the operator files it.

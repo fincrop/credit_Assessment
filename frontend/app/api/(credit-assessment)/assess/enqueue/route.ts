@@ -206,6 +206,7 @@ export async function POST(req: NextRequest) {
                 $set: {
                   requested_by: ownership.created_by,
                   requested_by_user_id: ownership.user_id,
+      ...(ownership.org_id ? { org_id: ownership.org_id } : {}),
                 },
               }
             );
@@ -238,6 +239,7 @@ export async function POST(req: NextRequest) {
       error: null,
       requested_by: ownership.created_by,
       requested_by_user_id: ownership.user_id,
+      ...(ownership.org_id ? { org_id: ownership.org_id } : {}),
     };
 
     const result = await jobsCollection.insertOne(jobDoc);

@@ -87,6 +87,7 @@ export async function POST(req: NextRequest) {
       total_area_ha: totalHa,
       requested_by: auth.user.email,
       requested_by_user_id: auth.user.id,
+      ...(auth.user.org_id ? { org_id: auth.user.org_id } : {}),
       created_at: now,
       updated_at: now,
     });

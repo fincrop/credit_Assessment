@@ -53,6 +53,54 @@ export function recentSeasons(today: Date = new Date(), count = 6): Season[] {
 }
 
 export function parseSeason(id: string | null | undefined): Season | null {
+  if (id === ALL_SEASONS.id) return ALL_SEASONS;
   const m = /^(kharif|rabi|zaid)-(\d{4})$/.exec(String(id || ''));
   return m ? make(m[1] as SeasonKind, Number(m[2])) : null;
+}
+
+/** "Every season": the picker's first choice; filters nothing. */
+export const ALL_SEASONS: Season = {
+  id: 'all', kind: 'kharif', year: 0, label: 'All seasons', start: '0000-01-01', end: '9999-12-31',
+};
+
+/**
+ * The season id a farm belongs to: the season the pipeline monitored it in
+ * (`summary.season` / `season_year`), else the season of its declared sowing date.
+ */
+export function seasonIdOf(farm: {
+  declared_sowing?: string | null;
+  summary?: { season?: string | null; season_year?: number | null } | null;
+}): string | null {
+  const s = farm.summary;
+  if (s?.season && s.season_year && /^(kharif|rabi|zaid)$/.test(s.season)) return `${s.season}-${s.season_year}`;
+  if (farm.declared_sowing) {
+    const d = new Date(`${farm.declared_sowing.slice(0, 10)}T00:00:00`);
+    if (!Number.isNaN(d.getTime())) return seasonFor(d).id;
+  }
+  return null;
+}
+
+/** Farms per season id. */
+export function countBySeason<T>(items: T[], idOf: (item: T) => string | null): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const it of items) {
+    const id = idOf(it);
+    if (id) out[id] = (out[id] || 0) + 1;
+  }
+  return out;
+}
+
+/**
+ * The picker's options: "All seasons", then every season that has farms plus the
+ * recent ones, newest first.
+ */
+export function seasonOptions(counts: Record<string, number> | null, today: Date = new Date()): Season[] {
+  const byId = new Map<string, Season>();
+  for (const s of recentSeasons(today, 4)) byId.set(s.id, s);
+  for (const id of Object.keys(counts || {})) {
+    const s = parseSeason(id);
+    if (s && s.id !== ALL_SEASONS.id) byId.set(s.id, s);
+  }
+  const list = [...byId.values()].sort((a, b) => (a.start < b.start ? 1 : a.start > b.start ? -1 : 0));
+  return [ALL_SEASONS, ...list];
 }

@@ -10,7 +10,7 @@
  */
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { parseSeason, seasonFor, type Season } from '../../lib/season';
+import { ALL_SEASONS, parseSeason, type Season } from '../../lib/season';
 
 export type Place = { code: string; name: string };
 
@@ -26,6 +26,11 @@ type ScopeContextValue = Scope & {
   setSeason: (season: Season) => void;
   /** Case-insensitive match of a record's state/district names against the scope. */
   inScope: (state?: string | null, district?: string | null) => boolean;
+  /** True when a record's season id (e.g. 'kharif-2026') is in the picked season ("All seasons": always). */
+  inSeason: (seasonId?: string | null) => boolean;
+  /** Records per season id on the current page, shown in the season picker; null when the page has none. */
+  seasonCounts: Record<string, number> | null;
+  setSeasonCounts: (counts: Record<string, number> | null) => void;
   label: string;
 };
 
@@ -40,7 +45,13 @@ function norm(s: string | null | undefined): string {
 export function ScopeProvider({ children }: { children: React.ReactNode }) {
   const [state, setStateRaw] = useState<Place | null>(null);
   const [district, setDistrict] = useState<Place | null>(null);
-  const [season, setSeason] = useState<Season>(() => seasonFor(new Date()));
+  const [season, setSeason] = useState<Season>(ALL_SEASONS);
+  const [seasonCounts, setSeasonCountsRaw] = useState<Record<string, number> | null>(null);
+  // Pages publish their counts on every recompute; only a real change may update the scope,
+  // or the page re-renders, recomputes and publishes again (an update loop).
+  const setSeasonCounts = useCallback((next: Record<string, number> | null) => {
+    setSeasonCountsRaw((cur) => (JSON.stringify(cur) === JSON.stringify(next) ? cur : next));
+  }, []);
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
@@ -82,6 +93,11 @@ export function ScopeProvider({ children }: { children: React.ReactNode }) {
     [state, district]
   );
 
+  const inSeason = useCallback(
+    (id?: string | null) => season.id === ALL_SEASONS.id || id === season.id,
+    [season]
+  );
+
   const value = useMemo<ScopeContextValue>(
     () => ({
       state,
@@ -91,9 +107,12 @@ export function ScopeProvider({ children }: { children: React.ReactNode }) {
       setDistrict,
       setSeason,
       inScope,
+      inSeason,
+      seasonCounts,
+      setSeasonCounts,
       label: district && state ? `${state.name} › ${district.name}` : state ? state.name : 'All locations',
     }),
-    [state, district, season, setState, inScope]
+    [state, district, season, setState, inScope, inSeason, seasonCounts]
   );
 
   return <ScopeContext.Provider value={value}>{children}</ScopeContext.Provider>;

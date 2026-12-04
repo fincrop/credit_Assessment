@@ -1,23 +1,94 @@
 import type { JWTPayload } from './jwt';
+import { normalizeRole } from './access';
 
-/** Mongo filter matching docs owned by the dashboard user. */
-export function ownerFilter(user: Pick<JWTPayload, 'id' | 'email'>): Record<string, unknown> {
+/**
+ * WHO SEES WHICH RECORD
+ * ─────────────────────
+ * One rule for every collection the console reads:
+ *   Super Admin              everything (the platform owner)
+ *   organisation head        every record of the organisation (org_id)
+ *   anyone else              only the records they created themselves
+ * A field executive of an organisation is "anyone else": they see what they
+ * onboarded, their head sees all of it. Records are stamped with org_id when
+ * created (ownerFields) and re-stamped when a user moves organisation.
+ *
+ * The user comes from the signed session token, so organisation changes apply
+ * at the user's next sign-in.
+ */
+export type ScopeUser = Pick<JWTPayload, 'id' | 'email'> & Partial<Pick<JWTPayload, 'role' | 'org_id' | 'org_role'>>;
+
+export type Scope = 'all' | 'org' | 'own';
+
+export function scopeOf(user: ScopeUser): Scope {
+  if (normalizeRole(user.role) === 'super_admin') return 'all';
+  if (user.org_id && user.org_role === 'head') return 'org';
+  return 'own';
+}
+
+function ownClauses(user: ScopeUser, createdField: string, userField: string): Record<string, unknown> {
   const clauses: Record<string, unknown>[] = [];
-  if (user.email) clauses.push({ created_by: user.email });
-  if (user.id) clauses.push({ user_id: user.id });
-  if (clauses.length === 0) return { created_by: '__none__' };
+  if (user.email) clauses.push({ [createdField]: user.email });
+  if (user.id) clauses.push({ [userField]: user.id });
+  if (clauses.length === 0) return { [createdField]: '__none__' };
   if (clauses.length === 1) return clauses[0];
   return { $or: clauses };
 }
 
-export function ownerFields(user: Pick<JWTPayload, 'id' | 'email'>): {
+/** Mongo filter for records (farmers, farm_info, assessments) this user may see. */
+export function ownerFilter(user: ScopeUser): Record<string, unknown> {
+  const scope = scopeOf(user);
+  if (scope === 'all') return {};
+  if (scope === 'org') return { org_id: user.org_id };
+  return ownClauses(user, 'created_by', 'user_id');
+}
+
+/** The same rule for job documents, which name their owner `requested_by` / `requested_by_user_id`. */
+export function jobOwnerFilter(user: ScopeUser): Record<string, unknown> {
+  const scope = scopeOf(user);
+  if (scope === 'all') return {};
+  if (scope === 'org') return { org_id: user.org_id };
+  return ownClauses(user, 'requested_by', 'requested_by_user_id');
+}
+
+/** In-memory version of the rule, for a document already loaded (a job by id). */
+export function canSeeRecord(
+  user: ScopeUser,
+  doc: Record<string, unknown> | null | undefined
+): boolean {
+  if (!doc) return false;
+  const scope = scopeOf(user);
+  if (scope === 'all') return true;
+  if (scope === 'org' && doc.org_id === user.org_id) return true;
+  const by = doc.created_by ?? doc.requested_by;
+  const byId = doc.user_id ?? doc.requested_by_user_id;
+  return (!!user.email && by === user.email) || (!!user.id && byId === user.id);
+}
+
+/** Ownership stamped on a new record: who created it and, when they belong to one, their organisation. */
+export function ownerFields(user: ScopeUser): {
   created_by: string;
   user_id: string;
+  org_id?: string;
 } {
   return {
     created_by: user.email || '',
     user_id: user.id || '',
+    ...(user.org_id ? { org_id: user.org_id } : {}),
   };
+}
+
+/** Headers for the Farm Monitoring gateway: what this login may see there, and who is acting. */
+export function farmScopeHeaders(user: ScopeUser): Record<string, string> {
+  const h: Record<string, string> = {};
+  if (user.email) h['X-Actor'] = user.email;
+  if (user.org_id) h['X-Actor-Org'] = user.org_id;
+  const scope = scopeOf(user);
+  if (scope === 'org') h['X-Scope-Org'] = user.org_id as string;
+  if (scope === 'own') {
+    if (user.org_id) h['X-Scope-Org'] = user.org_id;
+    h['X-Scope-User'] = user.email || '__none__';
+  }
+  return h;
 }
 
 /**
@@ -35,7 +106,7 @@ export function ownerFields(user: Pick<JWTPayload, 'id' | 'email'>): {
  */
 export async function isFarmerOwnedBy(
   farmerId: string,
-  user: Pick<JWTPayload, 'id' | 'email'>,
+  user: ScopeUser,
   db: {
     collection: (name: string) => {
       findOne: (

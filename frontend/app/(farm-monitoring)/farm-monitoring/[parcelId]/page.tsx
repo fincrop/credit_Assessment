@@ -3,10 +3,10 @@
 /**
  * Farm detail: one farm's season.
  *
- * Layout: header with status chips; the satellite map with the season
- * timeline (which picks the date for the whole page) beside a four-card field
- * brief (stage, health, risk windows, yield index); then canopy and weather on
- * one season axis, the pass log, farm details and the imagery archive.
+ * Layout: a compact header (farm code and status chips); section 1, the farm and
+ * farmer with the season at a glance (stage, harvest, health, risk, yield); section 2,
+ * the satellite map beside the crop health status (chart + table per tab) at the same
+ * height, the map's date driving both; then weather on the same season axis.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -14,21 +14,20 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useAuth } from '../../../components/providers/AuthProvider';
 import { formatHa } from '../../../(classification-monitoring)/classification/types';
-import { LineChart, SERIES, stageBands, type ChartMark } from '../../_components/charts';
+import { stageBands, type ChartMark } from '../../_components/charts';
 import { ConditionPanel } from '../../_components/ConditionPanel';
-import { FarmMapPanel, INDEX_OPTIONS, fmtValue } from '../../_components/FarmMapPanel';
+import { FarmMapPanel, INDEX_OPTIONS } from '../../_components/FarmMapPanel';
 import {
-  BTN_PRIMARY, BTN_SECONDARY, Card, HealthPill, LOOK_STYLE, Pill, SCORED, Skeleton, SkeletonBlock, StatusBadge, daysBetween,
-  fmtDate, latestScored, nutrientStatus, sentenceCase, todayIso,
+  BTN_PRIMARY, BTN_SECONDARY, HealthPill, LOOK_STYLE, Pill, SCORED, Skeleton, SkeletonBlock, StatusBadge, daysBetween,
+  farmName, fmtDate, latestScored, nutrientStatus, sentenceCase, todayIso,
 } from '../../_components/ui';
 import { WeatherPanel } from '../../_components/WeatherPanel';
-import { fmApi, postJson } from '../../_lib/api';
+import { fmApi, patchJson, postJson } from '../../_lib/api';
 import {
   PIXEL_CLASS_LABELS,
   SOWING_DATE_LABELS,
   type FarmDashboard,
   type Frame,
-  type RasterLegend,
   type ParcelView,
   type RunStatus,
 } from '../../_lib/types';
@@ -142,39 +141,28 @@ export default function FarmDashboardPage() {
   const villageOnly = (state?.pixel_class ?? farm?.pixel_class) === 'village_context';
   const observedDiffers = state?.crop_observed && farm?.declared_crop &&
     state.crop_observed.toLowerCase() !== farm.declared_crop.toLowerCase();
+  const name = farm ? farmName(farm) : parcelId;
 
   return (
     <div className="flex min-w-0 flex-col">
-      <header className="flex flex-col gap-3 border-b border-rule bg-card px-4 py-4 sm:px-8">
+      <header className="flex flex-col gap-2 border-b border-rule bg-card px-4 py-4 sm:px-8">
         <nav aria-label="Breadcrumb" className="text-[13px] text-ink-muted">
           <Link href="/farm-monitoring" className="hover:text-accent hover:underline">Farm portfolio</Link>
           <span aria-hidden="true"> / </span>
-          <span className="text-ink-2">{farm?.external_ref || parcelId}</span>
+          <span className="text-ink-2">{name}</span>
         </nav>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex min-w-0 flex-col gap-2">
-            <div className="flex flex-wrap items-center gap-2.5">
-              {farm ? (
-                <h1 className="font-display text-[26px] font-semibold tracking-tight text-ink">{farm.external_ref || parcelId}</h1>
-              ) : <Skeleton className="h-8 w-56" />}
-              {state?.stage && (
-                <Pill tone="brand">{sentenceCase(state.stage)}{state.das != null ? ` · DAS ${state.das}` : ''}</Pill>
-              )}
-              {state && <HealthPill health={health?.class} villageContext={villageOnly} />}
-              {farm && farm.status !== 'active' && <StatusBadge status={farm.status} />}
-              {farm?.pixel_class && <Pill tone="neutral">{PIXEL_CLASS_LABELS[farm.pixel_class]}</Pill>}
-            </div>
-            {farm && (
-              <p className="text-[14px] text-ink-2">
-                {[
-                  farm.declared_crop ? sentenceCase(farm.declared_crop) : null,
-                  farm.declared_sowing ? `sown ${fmtDate(farm.declared_sowing)}` : null,
-                  [farm.lgd?.village, farm.lgd?.taluka, farm.lgd?.district, farm.lgd?.state].filter(Boolean).join(', '),
-                  farm.area_ha != null ? formatHa(farm.area_ha) : null,
-                  state ? `updated ${fmtDate(state.as_of)}` : null,
-                ].filter(Boolean).join(' · ')}
-              </p>
+          <div className="flex min-w-0 flex-wrap items-center gap-2.5">
+            {farm ? (
+              <h1 className="font-display text-[26px] font-semibold tracking-tight text-ink">{name}</h1>
+            ) : <Skeleton className="h-8 w-56" />}
+            {state?.stage && (
+              <Pill tone="brand">{sentenceCase(state.stage)}{state.das != null ? ` · DAS ${state.das}` : ''}</Pill>
             )}
+            {state && <HealthPill health={health?.class} villageContext={villageOnly} />}
+            {farm && farm.status !== 'active' && <StatusBadge status={farm.status} />}
+            {farm?.pixel_class && <Pill tone="neutral">{PIXEL_CLASS_LABELS[farm.pixel_class]}</Pill>}
+            {state && <span className="text-[13px] text-ink-muted">Updated {fmtDate(state.as_of)}</span>}
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <DownloadMenu parcelId={parcelId} frames={frames} product={product} date={date} />
@@ -187,7 +175,7 @@ export default function FarmDashboardPage() {
         </div>
       </header>
 
-      <div className="flex flex-col gap-5 px-4 py-5 sm:px-8">
+      <div className="flex flex-col gap-4 px-4 py-5 sm:px-8">
         {error && <p className="rounded-lg bg-bad-bg px-4 py-3 text-sm text-bad">{error}</p>}
         <RunBanner run={run} />
         {!dashLoading && !state && !runActive && (
@@ -201,26 +189,25 @@ export default function FarmDashboardPage() {
           </p>
         )}
 
-        <div className="flex flex-wrap items-start gap-4">
-          <div className="min-w-0 flex-[1.7_1_520px]">
+        {/* 1 · Farm and farmer, and the season at a glance */}
+        <FarmSummary farm={farm} dash={dash} loading={dashLoading} villageOnly={villageOnly}
+                     onFarmer={(f) => { setFarm(f); setDash((d) => (d ? { ...d, farm: f } : d)); }} />
+
+        {/* 2 · Map and crop health status, side by side at the same height */}
+        <div className="grid gap-4 xl:grid-cols-2">
+          <div className="min-w-0">
             <FarmMapPanel farm={farm} frames={frames} legends={dash?.legends ?? {}} looks={looks} product={product}
                           onProduct={setProduct} date={date} onDate={setDate} loading={dashLoading}
                           bands={bands} marks={marks} seasonEnd={seasonEnd} />
           </div>
-          <aside aria-label="Field brief" className="flex min-w-0 flex-[1_1_320px] flex-col gap-3">
-            <StageCard dash={dash} loading={dashLoading} />
-            <HealthCard dash={dash} loading={dashLoading} villageOnly={villageOnly} />
-            <RiskCard dash={dash} loading={dashLoading} />
-            <YieldCard dash={dash} loading={dashLoading} />
-          </aside>
-        </div>
-
-        <div className="grid items-stretch gap-4 xl:grid-cols-2 xl:[&>*]:h-[560px]">
-          <GrowthCard frames={frames} product={product} date={date} loading={dashLoading} bands={bands} marks={marks}
-                      xDomain={xDomain} legends={dash?.legends ?? {}} />
-          <ConditionPanel looks={looks} frames={frames} alerts={alerts} loading={dashLoading} selectedDate={date}
-                          sowing={farm?.declared_sowing}
-                          onPickDate={(d, p) => { setDate(d); if (p) setProduct(p); window.scrollTo({ top: 0, behavior: 'smooth' }); }} />
+          <div className="relative min-w-0">
+            <div className="h-[720px] xl:absolute xl:inset-0 xl:h-auto">
+              <ConditionPanel looks={looks} frames={frames} alerts={alerts} loading={dashLoading} selectedDate={date}
+                              sowing={farm?.declared_sowing} legends={dash?.legends ?? {}} bands={bands} marks={marks}
+                              xDomain={xDomain} product={product}
+                              onPickDate={(d, p) => { setDate(d); if (p) setProduct(p); }} />
+            </div>
+          </div>
         </div>
 
         <WeatherPanel weather={dash?.weather ?? null} alerts={alerts} loading={dashLoading}
@@ -230,91 +217,194 @@ export default function FarmDashboardPage() {
   );
 }
 
-/* ------------------------------------------------------------------ field brief */
+/* ------------------------------------------------------------------ section 1: farm summary */
 
-function BriefCard({ label, note, children }: { label: string; note?: string; children: React.ReactNode }) {
+/** A compact season tile: small label, one big value, at most a few short lines. */
+function Tile({ label, value, tone, lines, children, title }: {
+  label: string; value: React.ReactNode; tone?: 'ok' | 'warn' | 'bad';
+  lines?: Array<React.ReactNode | null | false | undefined>; children?: React.ReactNode; title?: string;
+}) {
   return (
-    <section className="flex flex-col gap-3 rounded-[14px] border border-rule bg-card px-[18px] py-4">
-      <div className="flex items-baseline justify-between gap-2">
-        <h2 className="text-[15px] font-semibold text-ink">{label}</h2>
-        {note && <span className="text-[12px] text-ink-muted">{note}</span>}
-      </div>
-      {children}
-    </section>
-  );
-}
-
-function Figure({ value, label, tone }: { value: string; label: string; tone?: 'warn' | 'bad' | 'ok' }) {
-  return (
-    <div className="flex min-w-0 flex-col gap-0.5">
-      <span className={`font-display tabular truncate text-[22px] font-semibold ${
+    <div className="flex min-w-0 flex-col gap-1 rounded-[12px] border border-rule bg-paper-raised px-3.5 py-3" title={title}>
+      <span className="label-mono text-[10px]">{label}</span>
+      <span className={`font-display truncate text-[20px] font-semibold leading-tight ${
         tone === 'bad' ? 'text-bad' : tone === 'warn' ? 'text-warn' : tone === 'ok' ? 'text-ok' : 'text-ink'
       }`}>{value}</span>
-      <span className="text-[14px] font-medium text-ink-2">{label}</span>
+      {children}
+      {(lines ?? []).filter(Boolean).map((l, i) => (
+        <span key={i} className="truncate text-[12.5px] text-ink-2">{l}</span>
+      ))}
     </div>
   );
 }
 
-function StageCard({ dash, loading }: { dash: FarmDashboard | null; loading: boolean }) {
-  const state = dash?.state;
-  const farm = dash?.farm;
-  const model = state?.sowing_model?.used ? state.sowing_model : null;
-  if (loading) return <BriefCard label="Crop stage"><SkeletonBlock lines={4} /></BriefCard>;
-  if (!state) return <BriefCard label="Crop stage"><p className="text-sm text-ink-2">Appears after the first monitoring run.</p></BriefCard>;
+function FarmSummary({ farm, dash, loading, villageOnly, onFarmer }: {
+  farm: ParcelView | null; dash: FarmDashboard | null; loading: boolean; villageOnly: boolean;
+  onFarmer: (f: ParcelView) => void;
+}) {
+  const state = dash?.state ?? null;
+  const looks = state?.looks ?? [];
+  const frames = dash?.frames ?? [];
+  const place = [farm?.lgd?.village, farm?.lgd?.taluka, farm?.lgd?.district, farm?.lgd?.state].filter(Boolean).join(', ');
 
-  const asOf = state.as_of;
+  // Stage
+  const model = state?.sowing_model?.used ? state.sowing_model : null;
   const start = model?.date ?? farm?.declared_sowing ?? null;
-  const end = state.harvest_end ?? farm?.declared_harvest ?? null;
-  const progress = start && end ? Math.max(0, Math.min(100, (daysBetween(start, asOf) / Math.max(1, daysBetween(start, end))) * 100)) : null;
-  const toHarvest = state.harvest_start ? daysBetween(asOf, state.harvest_start) : null;
-  const sowLabel = farm?.sowing_type ? SOWING_DATE_LABELS[farm.sowing_type] : 'Sowing';
+  const end = state?.harvest_end ?? farm?.declared_harvest ?? null;
+  const progress = state && start && end
+    ? Math.max(0, Math.min(100, (daysBetween(start, state.as_of) / Math.max(1, daysBetween(start, end))) * 100)) : null;
+  const toHarvest = state?.harvest_start ? daysBetween(state.as_of, state.harvest_start) : null;
+  const nextPick = state?.picks?.find((p) => p.status === 'due' || p.status === 'upcoming');
+
+  // Health
+  const health = latestScored(looks);
+  const scored = looks.filter((l) => l.class && SCORED.includes(l.class));
+  const stressed = scored.filter((l) => l.class !== 'healthy');
+  const ndvi = latestOf(frames, 'ndvi');
+  const ndmi = latestOf(frames, 'ndmi');
+  const ref = health?.reference;
+  const others = Math.max(0, (dash?.village?.parcel_count ?? 1) - 1);
+  const against = (ref === 'cohort' || ref === 'crop_village') && others > 0
+    ? `vs ${others} farm${others === 1 ? '' : 's'} nearby` : 'vs crop reference';
+  const ndreZ = [...looks].reverse().find((l) => l.z?.ndre != null && l.class !== 'establishing')?.z?.ndre;
+  const nutrient = nutrientStatus(ndreZ);
+
+  // Risk windows
+  const t = todayIso();
+  const pests = (dash?.alerts ?? []).filter((a) => PEST_TYPES.includes(a.type));
+  const open = pests.filter((a) => a.starts <= t && a.expires >= t);
+  const soon = pests.filter((a) => a.starts > t);
+  const weatherFc = (dash?.alerts ?? []).filter((a) => ['heavy_rain', 'heat', 'dry_spell'].includes(a.type) && a.evidence?.forecast);
+
+  const y = state?.yield_estimate;
+  const calibrated = y?.yield_t_ha != null;
+  const hasYield = !!y && (y.yield_index != null || calibrated);
 
   return (
-    <BriefCard label="Crop stage" note="fitted to this field's canopy">
-      <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-        <span className="font-display text-[26px] font-semibold text-ink">{sentenceCase(state.stage)}</span>
-        {toHarvest != null && (
-          <span className="text-[14px] text-ink-2">{toHarvest > 0 ? `${toHarvest} days to harvest window` : 'in the harvest window'}</span>
-        )}
+    <section aria-label="Farm summary"
+             className="grid gap-4 rounded-[14px] border border-rule-strong bg-card p-4 shadow-raised lg:grid-cols-[minmax(240px,300px)_1fr]">
+      <div className="flex min-w-0 flex-col gap-2.5 lg:border-r lg:border-rule lg:pr-4">
+        <span className="label-mono text-[10px]">Farm &amp; farmer</span>
+        {farm ? <FarmerName key={farm.parcel_id} farm={farm} onSaved={onFarmer} /> : <Skeleton className="h-6 w-40" />}
+        <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-[13px]">
+          <dt className="text-ink-muted">Crop</dt>
+          <dd className="truncate font-medium text-ink">{farm?.declared_crop ? sentenceCase(farm.declared_crop) : '—'}</dd>
+          <dt className="text-ink-muted">Area</dt>
+          <dd className="font-medium text-ink">{farm?.area_ha != null ? formatHa(farm.area_ha) : '—'}</dd>
+          <dt className="text-ink-muted">Place</dt>
+          <dd className="truncate font-medium text-ink" title={place}>{place || '—'}</dd>
+          <dt className="text-ink-muted">{farm?.sowing_type ? SOWING_DATE_LABELS[farm.sowing_type] : 'Sown'}</dt>
+          <dd className="font-medium text-ink">{fmtDate(farm?.declared_sowing)}</dd>
+        </dl>
       </div>
-      {progress != null && (
-        <div className="h-2 rounded-full bg-rule-soft" role="progressbar" aria-label="Season progress"
-             aria-valuenow={Math.round(progress)} aria-valuemin={0} aria-valuemax={100}>
-          <span className="block h-2 rounded-full bg-accent" style={{ width: `${progress}%` }} />
+
+      {loading ? <SkeletonBlock lines={3} /> : !state ? (
+        <p className="self-center text-sm text-ink-2">Stage, health and risk appear after the first monitoring run.</p>
+      ) : (
+        <div className="grid min-w-0 gap-2.5 sm:grid-cols-2 xl:grid-cols-5">
+          <Tile label="Crop stage" value={sentenceCase(state.stage)} title="Fitted to this field's own canopy curve"
+                lines={[
+                  [state.das != null ? `Day ${state.das}` : null,
+                    toHarvest != null ? (toHarvest > 0 ? `${toHarvest} d to harvest` : 'in harvest window') : null]
+                    .filter(Boolean).join(' · ') || null,
+                  model ? (
+                    <>Canopy start {fmtDate(model.date, false)}
+                      {model.shift_days ? <span className="text-accent-gold"> {model.shift_days > 0 ? '+' : ''}{model.shift_days} d</span> : null}</>
+                  ) : null,
+                ]}>
+            {progress != null && (
+              <div className="my-0.5 h-1.5 rounded-full bg-rule-soft" role="progressbar" aria-label="Season progress"
+                   aria-valuenow={Math.round(progress)} aria-valuemin={0} aria-valuemax={100}>
+                <span className="block h-1.5 rounded-full bg-accent" style={{ width: `${progress}%` }} />
+              </div>
+            )}
+          </Tile>
+          <Tile label="Harvest window"
+                value={state.harvest_start ? `${fmtDate(state.harvest_start, false)} – ${fmtDate(state.harvest_end, false)}` : 'Not yet'}
+                title="Forecast from this field's fitted season"
+                lines={[
+                  nextPick ? `Pick ${nextPick.pick} expected ${fmtDate(nextPick.expected, false)}` : null,
+                  farm?.declared_harvest ? `Declared ${fmtDate(farm.declared_harvest, false)}` : null,
+                ]} />
+          <Tile label="Crop health"
+                value={villageOnly ? 'Village only' : health ? (LOOK_STYLE[health.class!]?.label ?? '—') : 'Not compared'}
+                tone={villageOnly || !health ? undefined : health.class === 'healthy' ? 'ok' : health.class === 'severe' ? 'bad' : 'warn'}
+                title={villageOnly ? 'Plot too small for its own health score; stage and risk come from the village' : undefined}
+                lines={[
+                  [ndvi?.stats.mean != null ? `NDVI ${ndvi.stats.mean.toFixed(2)}` : null,
+                    ndmi?.stats.mean != null ? `NDMI ${ndmi.stats.mean.toFixed(2)}` : null].filter(Boolean).join(' · ') || null,
+                  villageOnly ? 'Too small for a field score'
+                    : scored.length ? `${stressed.length}/${scored.length} passes stressed · ${against}` : null,
+                  nutrient ? `Nitrogen: ${nutrient.label.toLowerCase()}` : null,
+                ]} />
+          <Tile label="Risk windows" value={open.length ? `${open.length} open` : 'None open'} tone={open.length ? 'bad' : 'ok'}
+                title="Weather and crop stage that favour a pest or disease; not detections"
+                lines={[
+                  `${soon.length} coming up · ${pests.length} this season`,
+                  weatherFc.length
+                    ? `${weatherFc.length} weather alert${weatherFc.length === 1 ? '' : 's'} in forecast`
+                    : 'No weather alert in forecast',
+                ]} />
+          <Tile label={calibrated ? 'Yield estimate' : 'Yield index'}
+                value={!hasYield ? '—' : calibrated ? `${y!.yield_t_ha} t/ha` : `${Math.round(y!.yield_index! * 100)}%`}
+                title={hasYield && !calibrated
+                  ? "Relative to the crop's expected curve at this field's own timing; becomes a peer index once more same-crop farms are monitored"
+                  : undefined}
+                lines={[
+                  !hasYield ? 'Not available yet'
+                    : calibrated ? (y!.yield_p10 != null ? `Range ${y!.yield_p10}–${y!.yield_p90} t/ha` : null)
+                      : 'of expected curve · not calibrated',
+                ]} />
         </div>
       )}
-      <dl className="flex flex-col gap-2.5 text-[14px]">
-        <Line k={`${sowLabel}, declared`} v={fmtDate(farm?.declared_sowing, false)} />
-        {model && (
-          <Line k="Canopy start, satellite" v={<>{fmtDate(model.date, false)}
-            {model.shift_days ? <span className="ml-1 text-accent-gold">{model.shift_days > 0 ? '+' : ''}{model.shift_days} d</span> : null}</>} />
-        )}
-        {model?.stretch != null && <Line k="Season length vs reference" v={`${model.stretch.toFixed(2)}×`} />}
-        <Line k="Harvest window, forecast" v={state.harvest_start ? `${fmtDate(state.harvest_start, false)} – ${fmtDate(state.harvest_end, false)}` : 'not yet estimated'} />
-        {farm?.declared_harvest && <Line k="Harvest, declared" v={fmtDate(farm.declared_harvest, false)} />}
-      </dl>
-      {state.picks && state.picks.length > 0 && (
-        <div className="flex flex-col gap-1.5 border-t border-rule-soft pt-3">
-          <span className="label-mono text-[10px]">Expected pickings</span>
-          <div className="flex flex-wrap gap-1.5">
-            {state.picks.map((p) => (
-              <Pill key={p.pick} tone={p.status === 'done' ? 'ok' : p.status === 'due' ? 'warn' : 'neutral'}>
-                #{p.pick} {fmtDate(p.expected, false)} · {p.status}
-              </Pill>
-            ))}
-          </div>
-          <span className="text-[12.5px] text-ink-muted">Expected dates from the crop calendar, not observed picks.</span>
-        </div>
-      )}
-    </BriefCard>
+    </section>
   );
 }
 
-function Line({ k, v }: { k: string; v: React.ReactNode }) {
+/** The farmer's name with an inline editor (PATCH /v1/parcels/{id}). */
+function FarmerName({ farm, onSaved }: { farm: ParcelView; onSaved: (f: ParcelView) => void }) {
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState(farm.farmer_name ?? '');
+  const [saving, setSaving] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  const save = async () => {
+    setSaving(true);
+    setErr(null);
+    try {
+      const f = await patchJson<ParcelView>(`parcels/${farm.parcel_id}`, { farmer_name: value.trim() || null });
+      onSaved({ ...farm, ...f });
+      setEditing(false);
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'Could not save');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (editing) {
+    return (
+      <form className="flex flex-col gap-1.5" onSubmit={(e) => { e.preventDefault(); void save(); }}>
+        <div className="flex gap-1.5">
+          <input autoFocus value={value} onChange={(e) => setValue(e.target.value)} maxLength={200}
+                 placeholder="Farmer name" aria-label="Farmer name"
+                 className="h-9 min-w-0 flex-1 rounded-lg border border-rule-strong bg-card px-2.5 text-sm text-ink outline-none focus:border-ink-muted" />
+          <button type="submit" disabled={saving} className={`${BTN_PRIMARY} !h-9 !px-3`}>{saving ? 'Saving…' : 'Save'}</button>
+          <button type="button" onClick={() => { setEditing(false); setValue(farm.farmer_name ?? ''); setErr(null); }}
+                  className={`${BTN_SECONDARY} !h-9 !px-2.5`}>Cancel</button>
+        </div>
+        {err && <span className="text-[12px] text-bad">{err}</span>}
+      </form>
+    );
+  }
   return (
-    <div className="flex justify-between gap-3">
-      <dt className="text-ink-2">{k}</dt>
-      <dd className="tabular text-right font-semibold text-ink">{v}</dd>
+    <div className="flex min-w-0 items-baseline gap-2">
+      {farm.farmer_name
+        ? <span className="truncate text-[17px] font-semibold text-ink">{farm.farmer_name}</span>
+        : <span className="text-[14px] text-ink-muted">Farmer not added</span>}
+      <button type="button" onClick={() => setEditing(true)} className="shrink-0 text-[12.5px] font-medium text-accent hover:underline">
+        {farm.farmer_name ? 'Edit' : 'Add name'}
+      </button>
     </div>
   );
 }
@@ -324,160 +414,7 @@ function latestOf(frames: Frame[], product: string): Frame | undefined {
     .sort((a, b) => (a.observed_on < b.observed_on ? -1 : 1)).pop();
 }
 
-function HealthCard({ dash, loading, villageOnly }: { dash: FarmDashboard | null; loading: boolean; villageOnly: boolean }) {
-  const state = dash?.state;
-  const looks = state?.looks ?? [];
-  const frames = dash?.frames ?? [];
-  if (loading) return <BriefCard label="Crop health"><SkeletonBlock lines={3} /></BriefCard>;
-  if (!state) return null;
-
-  const health = latestScored(looks);
-  const scored = looks.filter((l) => l.class && SCORED.includes(l.class));
-  const stressed = scored.filter((l) => l.class !== 'healthy');
-  const ndvi = latestOf(frames, 'ndvi');
-  const ndmi = latestOf(frames, 'ndmi');
-  const ndreZ = [...looks].reverse().find((l) => l.z?.ndre != null && l.class !== 'establishing')?.z?.ndre;
-  const nutrient = nutrientStatus(ndreZ);
-  const village = dash?.village;
-  const villageName = dash?.farm.lgd?.village;
-  const others = Math.max(0, (village?.parcel_count ?? 1) - 1);
-  // What the latest look was scored against (raster engine stress.Reference.source):
-  // cohort / crop_village = other farms of this crop in the village; crop_curve* = the reference curve.
-  const ref = health?.reference;
-
-  return (
-    <BriefCard label="Crop health" note={health ? fmtDate(health.date, false) : undefined}>
-      <div className="grid grid-cols-3 gap-2.5">
-        <Figure value={ndvi?.stats.mean != null ? ndvi.stats.mean.toFixed(2) : '—'} label="Vigour (NDVI)" />
-        <Figure value={ndmi?.stats.mean != null ? ndmi.stats.mean.toFixed(2) : '—'} label="Moisture (NDMI)" />
-        <Figure value={scored.length ? `${stressed.length}/${scored.length}` : '—'} label="Stressed passes"
-                tone={stressed.length ? 'warn' : undefined} />
-      </div>
-      {nutrient && (
-        <p className="flex items-center gap-2 text-[14px] text-ink-2">
-          <span className="h-2 w-2 rounded-full" style={{ background: nutrient.color }} aria-hidden />
-          Canopy nitrogen: <b className="font-medium text-ink">{nutrient.label}</b>
-        </p>
-      )}
-      {villageOnly ? (
-        <p className="rounded-[10px] bg-rule-soft px-3 py-2.5 text-[14px] leading-relaxed text-ink-2">
-          <b className="text-ink">Village context only.</b> This plot is too small for its own health score; stage and
-          risk windows come from the village.
-        </p>
-      ) : health && (ref === 'cohort' || ref === 'crop_village') && others > 0 ? (
-        <div className="flex flex-col gap-1.5 rounded-[10px] bg-info-bg px-3 py-2.5">
-          <div className="flex items-baseline justify-between gap-2">
-            <span className="text-[14px] font-semibold text-info">{LOOK_STYLE[health.class!]?.label ?? 'Compared'} against the village</span>
-            <span className="text-[12.5px] text-info">{others} other farm{others === 1 ? '' : 's'}{villageName ? ` in ${villageName}` : ''}</span>
-          </div>
-          <span className="text-[13px] text-ink-2">Compared with the other monitored farms of the same crop in the village at the same crop age.</span>
-        </div>
-      ) : health ? (
-        <p className="rounded-[10px] bg-rule-soft px-3 py-2.5 text-[14px] leading-relaxed text-ink-2">
-          Compared with the crop&apos;s reference growth curve.
-          {others === 0 ? ' A village comparison starts when another farm of this crop is monitored here.' : ''}
-        </p>
-      ) : (
-        <p className="rounded-[10px] bg-rule-soft px-3 py-2.5 text-[14px] leading-relaxed text-ink-2">
-          Not compared yet: no other monitored farm of this crop nearby and no reference curve for it.
-        </p>
-      )}
-    </BriefCard>
-  );
-}
-
-function RiskCard({ dash, loading }: { dash: FarmDashboard | null; loading: boolean }) {
-  if (loading) return <BriefCard label="Risk windows"><SkeletonBlock lines={2} /></BriefCard>;
-  if (!dash?.state) return null;
-  const t = todayIso();
-  const pests = (dash.alerts ?? []).filter((a) => PEST_TYPES.includes(a.type));
-  const open = pests.filter((a) => a.starts <= t && a.expires >= t);
-  const soon = pests.filter((a) => a.starts > t);
-  const weatherFc = (dash.alerts ?? []).filter((a) => ['heavy_rain', 'heat', 'dry_spell'].includes(a.type) && a.evidence?.forecast);
-  return (
-    <BriefCard label="Risk windows" note="stage × weather">
-      <div className="flex flex-wrap items-baseline gap-x-2.5">
-        <span className={`font-display text-[22px] font-semibold ${open.length ? 'text-bad' : 'text-ok'}`}>
-          {open.length ? `${open.length} open` : 'None open'}
-        </span>
-        <span className="text-[14px] text-ink-2">{soon.length} coming up · {pests.length} this season</span>
-      </div>
-      {open.slice(0, 3).map((a) => (
-        <p key={a.alert_id} className="text-[14px] text-ink-2">
-          <b className="font-medium text-ink">{a.agent || sentenceCase(a.type)}</b> until {fmtDate(a.expires, false)}
-        </p>
-      ))}
-      <span className="text-[14px] text-ink-2">
-        {weatherFc.length ? `${weatherFc.length} weather alert${weatherFc.length === 1 ? '' : 's'} in the 16-day forecast.` : 'No heavy rain, heat or dry spell in the forecast.'}
-      </span>
-      <span className="text-[12.5px] text-ink-muted">Conditions that favour a pest or disease, not detections.</span>
-    </BriefCard>
-  );
-}
-
-function YieldCard({ dash, loading }: { dash: FarmDashboard | null; loading: boolean }) {
-  const y = dash?.state?.yield_estimate;
-  if (loading || !y || (y.yield_index == null && y.yield_t_ha == null)) return null;
-  const calibrated = y.yield_t_ha != null;
-  return (
-    <section className="flex flex-col gap-1.5 rounded-[14px] border border-dashed border-rule-strong bg-paper-raised px-[18px] py-3.5">
-      <span className="label-mono">{calibrated ? 'Yield estimate' : 'Yield index · not calibrated'}</span>
-      <span className="text-[14px] leading-relaxed text-ink-2">
-        {calibrated
-          ? `${y.yield_t_ha} t/ha${y.yield_p10 != null ? ` (${y.yield_p10}–${y.yield_p90})` : ''}. ${y.label ?? ''}`
-          : `${Math.round(y.yield_index! * 100)}% of the crop's expected curve at this field's own timing. Relative only; it becomes a peer index once more same-crop farms are monitored.`}
-      </span>
-    </section>
-  );
-}
-
-/* ------------------------------------------------------------------ lower sections */
-
-/** Value range per layer, so the curve keeps one honest scale from date to date. */
-const CURVE_DOMAIN: Record<string, [number, number]> = {
-  ndvi: [-0.1, 1], ndre: [-0.1, 0.7], ndmi: [-0.4, 0.6], ndwi: [-0.6, 0.4],
-  anomaly: [-3.5, 2], vh: [-30, -8], vv: [-22, -2], stress_class: [0, 100],
-};
-
-/** The map layer through the season: farm average, the field's spread (p10–p90), and the chosen date. */
-function GrowthCard({ frames, product, date, loading, bands, marks, xDomain, legends }: {
-  frames: Frame[]; product: string; date: string | null; loading: boolean; bands: ReturnType<typeof stageBands>;
-  marks: ChartMark[]; xDomain?: [string, string]; legends: Record<string, RasterLegend>;
-}) {
-  const opt = INDEX_OPTIONS.find((o) => o.key === product);
-  const isClass = legends[product]?.kind === 'classes';
-  const list = frames.filter((f) => f.product === product).sort((a, b) => (a.observed_on < b.observed_on ? -1 : 1));
-  // A class layer (stress map) has no mean: plot the share of the field under stress instead.
-  const stressShare = (f: Frame) => {
-    const share = f.stats?.class_share;
-    if (!share) return null;
-    const bad = ['2', '3', '4'].reduce((s, k) => s + (share[k] ?? 0), 0);
-    return Math.round(bad * 100);
-  };
-  const series = isClass
-    ? [{ key: product, label: 'Field under stress (%)', color: SERIES[0], points: list.map((f) => ({ x: f.observed_on, y: stressShare(f) })) }]
-    : [
-      { key: product, label: `${opt?.short ?? product} · farm average`, color: SERIES[0], points: list.map((f) => ({ x: f.observed_on, y: f.stats?.mean ?? null })) },
-      { key: `${product}-p90`, label: 'Best 10% of the field', color: '#7FA6E8', dashed: true, points: list.map((f) => ({ x: f.observed_on, y: f.stats?.p90 ?? null })) },
-      { key: `${product}-p10`, label: 'Weakest 10% of the field', color: '#D9761E', dashed: true, points: list.map((f) => ({ x: f.observed_on, y: f.stats?.p10 ?? null })) },
-    ];
-  const at = date ? list.reduce<Frame | null>((best, f) =>
-    !best || Math.abs(Date.parse(f.observed_on) - Date.parse(date)) < Math.abs(Date.parse(best.observed_on) - Date.parse(date)) ? f : best, null) : null;
-  const allMarks = at ? [...marks, { x: at.observed_on, label: 'Map date', color: '#13201B' }] : marks;
-  const yFmt = (v: number) => (isClass ? `${Math.round(v)}%` : fmtValue(product, v, legends[product]).replace(/^z /, ''));
-  return (
-    <Card title={`${opt?.label ?? product} through the season`}
-          subtitle={`Follows the map layer. ${isClass ? 'Share of the field in a stress class at each pass.' : 'Farm average at each clear pass, with the weakest and best 10% of the field.'}`}
-          className="flex h-full flex-col">
-      {loading ? <Skeleton className="h-52 w-full" /> : !list.length ? (
-        <p className="text-xs text-ink-muted">No {opt?.short?.toLowerCase() ?? product} images yet.</p>
-      ) : (
-        <LineChart series={series} yDomain={CURVE_DOMAIN[product]} bands={bands} marks={allMarks} xDomain={xDomain}
-                   height={440} format={yFmt} />
-      )}
-    </Card>
-  );
-}
+/* ------------------------------------------------------------------ header actions */
 
 /** Header button: download the GeoTIFF on the map (this layer, this date), or another layer of that date. */
 function DownloadMenu({ parcelId, frames, product, date }: {

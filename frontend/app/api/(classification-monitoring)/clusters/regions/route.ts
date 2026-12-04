@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { verifyJWT } from '../../../../lib/jwt';
 import { hasModule, normalizeRole } from '../../../../lib/access';
 import { gatewayBaseUrl, gatewayHeaders } from '../../../../lib/pipelineProxy';
+import { farmScopeHeaders } from '../../../../lib/ownerScope';
 import { aggregateRegions, type FarmerLike, type ParcelLike } from '../../../../lib/regionCompare';
 import { GET as listCreditFarmers } from '../../../(credit-assessment)/farms/route';
 
@@ -33,7 +34,7 @@ export async function GET(req: NextRequest) {
   } else {
     try {
       const res = await fetch(`${base}/v1/parcels?summary=true`, {
-        headers: gatewayHeaders(),
+        headers: gatewayHeaders(farmScopeHeaders(payload)),
         signal: AbortSignal.timeout(90000),
         cache: 'no-store',
       });

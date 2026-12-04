@@ -7,12 +7,15 @@ scope_id: national
 perennial: false
 common:
   calendar:
-    source: LEGACY-PRIORS
+    source: LEGACY-PRIORS+FI-TESTFARMS-2026
     status: draft
     season_days:
     - 100
     - 120
     - 150
+    # Transplanted fields (Fatehgarh Sahib 2026) reached harvest ~20 days sooner after the
+    # declared date than the direct-sown field: the declared date is the transplanting date.
+    transplant_age_days: 21
   stages:
     source: LEGACY-PRIORS
     status: draft

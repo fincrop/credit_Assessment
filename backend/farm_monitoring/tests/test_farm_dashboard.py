@@ -64,6 +64,38 @@ def test_window_runs_from_sowing_to_harvest():
     assert as_of is None and "not sown yet" in why
 
 
+def test_window_without_harvest_date_ends_with_the_crop_cycle():
+    # Groundnut (national pack: longest season 130 days) sown on 4 Jul: a run in
+    # December answers for that cycle, not for whatever was sown after it.
+    gnut = Parcel(geometry=PARCEL, declared_crop="Groundnut", declared_sowing=date(2026, 7, 4),
+                  lgd={"state": "Gujarat"})
+    end = date(2026, 7, 4) + timedelta(days=130 + HARVEST_GRACE_DAYS)
+    assert monitoring_window(gnut, date(2026, 12, 1)) == (end, None)
+    assert monitoring_window(gnut, date(2026, 9, 1)) == (date(2026, 9, 1), None)   # still in season
+    # Cotton is picked until the last pick, not the end of the NDVI season.
+    cotton = Parcel(geometry=PARCEL, declared_crop="Cotton", declared_sowing=date(2026, 6, 1),
+                    lgd={"state": "Karnataka"})              # national rule (no state pack)
+    assert monitoring_window(cotton, date(2027, 6, 1))[0] == date(2026, 6, 1) + timedelta(days=230 + HARVEST_GRACE_DAYS)
+    # Unknown crop or perennial: no cycle length, so the run goes to the as-of date.
+    odd = Parcel(geometry=PARCEL, declared_crop="Dragonfruit", declared_sowing=date(2026, 1, 1))
+    assert monitoring_window(odd, date(2026, 12, 1)) == (date(2026, 12, 1), None)
+
+
+def test_neighbours_ending_close_together_share_one_run(farm_world):
+    store, blobs, farm, tmp = farm_world
+    near = store.parcels.put(farm.model_copy(update={
+        "parcel_id": "pcl_near", "external_ref": "near", "declared_harvest": date(2026, 12, 16)}))
+    far = store.parcels.put(farm.model_copy(update={
+        "parcel_id": "pcl_far", "external_ref": "far", "declared_harvest": date(2026, 11, 1)}))
+    calls = []
+    update_parcels(store, [farm, near, far], as_of=date(2027, 2, 1), blobs=blobs, out_root=tmp / "runs",
+                   engine_run=_detail_engine(calls))
+    runs = sorted((c.as_of, sorted(f["field_id"] for f in c.fields)) for c in calls)
+    grace = timedelta(days=HARVEST_GRACE_DAYS)
+    assert runs == [(date(2026, 11, 1) + grace, ["pcl_far"]),
+                    (date(2026, 12, 16) + grace, sorted([farm.parcel_id, "pcl_near"]))]
+
+
 def test_engine_gets_the_crop_window_and_detail(farm_world):
     store, blobs, farm, tmp = farm_world
     calls = []
@@ -86,6 +118,67 @@ def test_rabi_sowing_is_monitored_in_its_own_season_after_harvest(farm_world):
     req = calls[0]
     assert req.as_of == date(2026, 4, 15) + timedelta(days=HARVEST_GRACE_DAYS)
     assert (req.season, req.year) == ("rabi", 2025) and req.forecast_days == 0
+
+
+def test_crop_known_only_in_rabi_runs_in_rabi_even_when_sown_in_august(farm_world):
+    store, blobs, _, tmp = farm_world
+    potato = store.parcels.put(Parcel(geometry=PARCEL, tenant="t1", declared_crop="Potato",
+                                      declared_sowing=date(2026, 8, 6), declared_harvest=date(2026, 11, 25),
+                                      lgd={"state": "Maharashtra", "district": "Pune", "village": "Pune"}))
+    calls = []
+    update_parcels(store, [potato], as_of=date(2026, 12, 1), blobs=blobs, out_root=tmp / "runs",
+                   engine_run=_detail_engine(calls))
+    assert (calls[0].season, calls[0].year) == ("rabi", 2026)
+
+
+def test_village_context_state_carries_no_parcel_health(farm_world):
+    store, blobs, farm, tmp = farm_world
+    tiny = store.parcels.put(farm.model_copy(update={"parcel_id": "pcl_tiny", "external_ref": "tiny",
+                                                    "pixel_class": "village_context"}))
+    update_parcels(store, [tiny], as_of=date(2026, 8, 15), blobs=blobs, out_root=tmp / "runs",
+                   engine_run=_detail_engine([]))
+    st = store.states.latest("pcl_tiny")
+    assert st.stress_class is None and st.health_percentile is None
+    assert st.looks and all(lk["class"] == "village_context" and "z" not in lk for lk in st.looks)
+    assert st.yield_estimate["basis"] == "village_context" and "yield_index" not in st.yield_estimate
+
+
+def test_transplanted_rice_clock_starts_at_the_nursery_sowing(farm_world):
+    store, blobs, _, tmp = farm_world
+    rice = store.parcels.put(Parcel(geometry=PARCEL, tenant="t1", declared_crop="Rice", sowing_type="transplanting",
+                                    declared_sowing=date(2026, 6, 20), lgd={"state": "Punjab", "village": "Fatehgarh"}))
+    calls = []
+    update_parcels(store, [rice], as_of=date(2026, 9, 1), blobs=blobs, out_root=tmp / "runs",
+                   engine_run=_detail_engine(calls))
+    nursery = date(2026, 6, 20) - timedelta(days=21)             # Rice pack: transplant_age_days 21
+    assert calls[0].sowing_records == {rice.parcel_id: nursery}
+    assert calls[0].window_start == nursery - timedelta(days=PRE_SOWING_DAYS)
+    sm = store.states.latest(rice.parcel_id).sowing_model
+    assert sm["transplanted_on"] == "2026-06-20" and sm["nursery_days"] == 21
+
+
+def test_no_crop_cycle_is_said_plainly_and_harvest_seen_is_kept(farm_world):
+    store, blobs, farm, tmp = farm_world
+    bare = store.parcels.put(farm.model_copy(update={"parcel_id": "pcl_bare", "external_ref": "bare"}))
+    base = _detail_engine([])
+
+    def engine(req, progress):
+        doc = base(req, progress)
+        for r in doc["records"]:
+            if r["field_id"] == "pcl_bare":
+                r.update(phenology_status="no_cycle", das=90, stage="maturity", status="provisional")
+            else:
+                r.update(phenology_status="ok", harvest={"observed": True, "date": "2026-10-08",
+                                                         "window": {"start": "2026-10-10", "end": "2026-11-03"}})
+        return doc
+
+    update_parcels(store, [farm, bare], as_of=date(2026, 8, 15), blobs=blobs, out_root=tmp / "runs",
+                   engine_run=engine)
+    st = store.states.latest("pcl_bare")
+    assert st.stage == "no_crop_seen" and st.harvest_start is None and st.harvest_observed is None
+    assert st.yield_estimate["basis"] == "no_crop_seen" and st.crop_observed is None
+    seen = store.states.latest(farm.parcel_id)
+    assert seen.harvest_observed == date(2026, 10, 8) and seen.harvest_start == date(2026, 10, 10)
 
 
 def test_state_keeps_looks_weather_and_yield(farm_world):
@@ -326,3 +419,51 @@ def test_stage_schedule_is_none_without_a_crop_or_state():
 
     assert safe_stage_schedule(SimpleNamespace(declared_crop=None), SimpleNamespace()) is None
     assert safe_stage_schedule(SimpleNamespace(declared_crop="Cotton"), None) is None
+
+
+def test_cycle_end_respects_the_pack_cut_off():
+    # Telangana cotton: picking ends 31 Dec, whatever the last-pick day count says.
+    late = Parcel(geometry=PARCEL, declared_crop="Cotton", declared_sowing=date(2026, 7, 20),
+                  lgd={"state": "Telangana"})
+    assert monitoring_window(late, date(2027, 6, 1))[0] == date(2026, 12, 31) + timedelta(days=HARVEST_GRACE_DAYS)
+
+
+def test_declared_sowing_two_weeks_off_the_canopy_is_corrected(farm_world):
+    store, blobs, farm, tmp = farm_world
+    base = _detail_engine([])
+
+    def engine(req, progress):
+        doc = base(req, progress)
+        for r in doc["records"]:
+            r["sowing_model"] = {"date": "2026-06-04", "shift_days": -16, "stretch": 1.0, "rmse": 0.04, "used": True}
+        return doc
+
+    update_parcels(store, [farm], as_of=date(2026, 8, 15), blobs=blobs, out_root=tmp / "runs", engine_run=engine)
+    st = store.states.latest(farm.parcel_id)
+    assert st.sowing_p50 == date(2026, 6, 4) and st.das == (date(2026, 8, 15) - date(2026, 6, 4)).days
+    chk = st.sowing_model["declared_check"]
+    assert chk["status"] == "corrected" and chk["declared"] == "2026-06-20" and chk["days"] == -16
+
+
+def test_stage_is_harvested_from_the_declared_harvest_on(farm_world):
+    from farm_monitoring.stage_schedule import stage_on, stage_schedule
+
+    store, blobs, farm, tmp = farm_world                  # cotton, sown 20 Jun, declared harvest 10 Dec
+    base = _detail_engine([])
+
+    def engine(req, progress):
+        doc = base(req, progress)
+        for r in doc["records"]:
+            r["stage"] = "picking"                         # the clock alone would still say picking
+        return doc
+
+    update_parcels(store, [farm], as_of=date(2027, 1, 20), blobs=blobs, out_root=tmp / "runs", engine_run=engine)
+    st = store.states.latest(farm.parcel_id)
+    assert st.stage == "harvested"
+    sched = stage_schedule(farm, st)
+    assert stage_on(sched, date(2026, 12, 10)) == "harvested" and stage_on(sched, date(2026, 12, 9)) != "harvested"
+    assert stage_on(sched, date(2026, 12, 20)) == "harvested"    # later greening is not this crop
+    assert stage_on(sched, date(2026, 8, 1)) not in (None, "harvested")
+    # Each archived image carries the stage of its own date, not the run's latest stage.
+    stages = {r.observed_on.isoformat(): r.stage for r in store.rasters.for_parcel(farm.parcel_id)}
+    assert stages and all(s != "harvested" for d, s in stages.items() if d < "2026-12-10")

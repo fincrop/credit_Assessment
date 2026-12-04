@@ -78,6 +78,11 @@ class Parcel(_Model):
     parcel_id: str = Field(default_factory=lambda: new_id("pcl"))
     tenant: str = "default"
     external_ref: Optional[str] = None
+    # Readable farm name, unique per tenant: state code + running number, e.g. "TG_Farm_001".
+    # Assigned by the Field Registry; parcel_id stays the stable key.
+    farm_code: Optional[str] = None
+    # The farmer's name when the client gives it; editable later.
+    farmer_name: Optional[str] = None
     geometry: dict
     area_ha: Optional[float] = Field(default=None, ge=0)
     lgd: Lgd = Field(default_factory=Lgd)
@@ -95,6 +100,11 @@ class Parcel(_Model):
     # rejected: failed viability or land cover (kept so a repeated request gets the same answer).
     status: Literal["active", "pending_boundary", "rejected", "retired"] = "active"
     verdicts: dict = Field(default_factory=dict)       # viability, land_cover, pixel_budget, lgd
+    # Who may see the parcel inside a tenant: the client organisation and the console login that
+    # registered it. An organisation head sees all of the organisation's parcels, a field executive
+    # only their own. None on parcels registered before organisations existed.
+    org_id: Optional[str] = None
+    registered_by: Optional[str] = None
     created_at: datetime = Field(default_factory=utcnow)
     updated_at: datetime = Field(default_factory=utcnow)
 
@@ -130,6 +140,8 @@ class ParcelSeasonState(_Model):
     stress_class: Optional[str] = None
     harvest_start: Optional[date] = None
     harvest_end: Optional[date] = None
+    # The harvest as seen from space (canopy back near bare soil after the peak), or None.
+    harvest_observed: Optional[date] = None
     # Multi-pick crops (cotton): expected picking events [{pick, expected, status}],
     # status done / due / upcoming against as_of. Expected dates, not observed picks.
     picks: list = Field(default_factory=list)
@@ -144,6 +156,10 @@ class ParcelSeasonState(_Model):
     # (water stress, nutrient deficiency, waterlogging, canopy damage), index z-scores
     # against same-crop fields, stressed share of the field, whether it persisted.
     looks: list = Field(default_factory=list)
+    # Cloud gap fills on this parcel's Sentinel-2 dates: date, kind (partial / heavy /
+    # invalid_optical), cloud and haze share, confidence, filled and expected NDVI, how the
+    # pattern was made. Display only: stress, yield and timing use real looks.
+    gap_fills: list = Field(default_factory=list)
     # Village weather the run used: observed days since the window start, season totals,
     # and the forecast days (when the run was for about today).
     weather: dict = Field(default_factory=dict)
@@ -302,3 +318,75 @@ class VillageBaseline(_Model):
             object.__setattr__(self, "baseline_id", stable_id("vbl", self.village_key, self.season, self.year,
                                                               self.as_of.isoformat()))
         return self
+
+
+# ------------------------------------------------------------------ ESG & Carbon (DMRV)
+# Statuses an evidence item moves through (DMRV blueprint 10.1). The software never sets
+# the external ones on its own: an external reviewer's decision is only ever recorded.
+EvidenceStatus = Literal[
+    "not_assessed", "missing", "available_unreviewed", "quality_checked", "sufficient_internal",
+    "insufficient", "requires_field", "requires_specialist", "accepted_by_team", "submitted",
+    "external_accepted", "external_rejected",
+]
+EvidenceKind = Literal["rs_check", "rs_product", "document", "field", "calculation", "record"]
+
+
+class EsgProject(_Model):
+    """One ESG or carbon programme over a set of registered parcels.
+
+    A project can run several frameworks over the same parcels (an EUDR due-diligence
+    statement and a VM0047 agroforestry programme for the same coffee estates), so the
+    farms, evidence and access rules are shared rather than copied per product.
+    """
+    project_id: str = Field(default_factory=lambda: new_id("esg"))
+    tenant: str = "default"
+    org_id: Optional[str] = None
+    created_by: Optional[str] = None
+    name: str = Field(min_length=2, max_length=200)
+    frameworks: list[str] = Field(default_factory=list)       # eudr, vm0051, vm0047, climate_risk, brsr, ...
+    parcel_ids: list[str] = Field(default_factory=list)
+    # The project's own area (GeoJSON Polygon / MultiPolygon, WGS84): the programme or
+    # estate outline that carbon accounting, leakage belts and EUDR area statements use.
+    # Drawn on the map, uploaded (GeoJSON / KML / shapefile), or the union of its farms.
+    boundary: Optional[dict] = None
+    boundary_source: Optional[Literal["drawn", "uploaded", "farms"]] = None
+    boundary_area_ha: Optional[float] = None
+    commodity: Optional[str] = None                           # EUDR relevant commodity, crop for carbon
+    country: str = "IN"
+    period_start: Optional[date] = None
+    period_end: Optional[date] = None
+    status: Literal["active", "archived"] = "active"
+    notes: Optional[str] = None
+    # requirement_id -> {"status", "note", "by", "at"}: the project team's own review of each requirement.
+    requirement_status: dict = Field(default_factory=dict)
+    created_at: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow)
+
+
+class EvidenceItem(_Model):
+    """One piece of evidence for a project: a satellite check, a document, a field record.
+
+    ``provenance`` says where it came from (datasets and versions, sensor, resolution, dates,
+    algorithm); ``limitation`` says, in plain words, what it cannot establish. Generated text
+    is never evidence: AI drafts live elsewhere.
+    """
+    evidence_id: str = Field(default_factory=lambda: new_id("evd"))
+    project_id: str
+    parcel_id: Optional[str] = None
+    framework: str
+    check: Optional[str] = None                               # e.g. "deforestation_free"; None for uploads
+    requirement_ids: list[str] = Field(default_factory=list)
+    kind: EvidenceKind = "rs_check"
+    title: str
+    verdict: Optional[str] = None
+    result: dict = Field(default_factory=dict)
+    provenance: dict = Field(default_factory=dict)
+    limitation: Optional[str] = None
+    status: EvidenceStatus = "available_unreviewed"
+    created_by: Optional[str] = None
+    reviewed_by: Optional[str] = None
+    reviewed_at: Optional[datetime] = None
+    review_note: Optional[str] = None
+    superseded: bool = False                                  # a re-run of the same check replaces it
+    created_at: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow)

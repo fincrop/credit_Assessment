@@ -25,6 +25,11 @@ export interface JWTPayload {
     email: string;
     name: string;
     role: string;
+    /** Client organisation (Mongo `organisations._id`), when the user belongs to one. */
+    org_id?: string | null;
+    /** 'head' sees the whole organisation; 'member' (field executive) only their own records. */
+    org_role?: 'head' | 'member' | null;
+    org_name?: string | null;
 }
 
 export async function signJWT(payload: JWTPayload): Promise<string> {

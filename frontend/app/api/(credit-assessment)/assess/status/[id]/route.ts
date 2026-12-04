@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { connectToDatabase, isMongoTransientError } from '../../../../../lib/mongodb';
 import { verifyJWT } from '../../../../../lib/jwt';
 import { ObjectId } from 'mongodb';
-import { ownerFilter } from '../../../../../lib/ownerScope';
+import { ownerFilter, canSeeRecord } from '../../../../../lib/ownerScope';
 
 const TARGET_DB = process.env.MONGODB_DATABASE || process.env.MONGODB_DB || 'agristack';
 
@@ -33,9 +33,7 @@ export async function GET(
     }
 
     const ownership = ownerFilter(jwtPayload);
-    const requestedByMe =
-      job.requested_by === jwtPayload.email ||
-      job.requested_by_user_id === jwtPayload.id;
+    const requestedByMe = canSeeRecord(jwtPayload, job);
 
     let farmerOwned = false;
     if (!requestedByMe && job.farmer_id) {

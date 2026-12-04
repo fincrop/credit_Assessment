@@ -268,7 +268,7 @@ def test_mongo_documents_use_string_ids_and_json_values():
     assert doc["_id"] == p.parcel_id and doc["declared_sowing"] == "2027-06-20"
     assert doc["geometry"]["type"] == "Polygon"
     assert set(db) == {"parcels", "parcel_state", "parcel_observations", "alerts", "ground_truth",
-                       "parcel_rasters", "village_baselines"}
+                       "parcel_rasters", "village_baselines", "esg_projects", "esg_evidence"}
 
 
 def test_storage_from_env(monkeypatch):
@@ -305,3 +305,22 @@ def test_no_database_driver_outside_the_adapter():
     offenders = [str(f.relative_to(PACKAGES)) for f in PACKAGES.glob("*/src/**/*.py")
                  if f not in allowed and driver.search(f.read_text(encoding="utf-8"))]
     assert offenders == []
+
+
+def test_esg_evidence_reruns_supersede_and_keep_history():
+    from fi_platform.storage import EsgProject, EvidenceItem, memory_storage
+
+    store = memory_storage()
+    pr = store.esg_projects.put(EsgProject(name="Coffee estates", frameworks=["eudr"], parcel_ids=["p1"], org_id="o1"))
+    assert [p.project_id for p in store.esg_projects.for_tenant("default", org_id="o1")] == [pr.project_id]
+    assert store.esg_projects.for_tenant("default", org_id="o2") == []
+    first = store.esg_evidence.add_check(EvidenceItem(project_id=pr.project_id, parcel_id="p1", framework="eudr",
+                                                      check="deforestation_free", title="run 1", verdict="loss_after_cutoff"))
+    second = store.esg_evidence.add_check(EvidenceItem(project_id=pr.project_id, parcel_id="p1", framework="eudr",
+                                                       check="deforestation_free", title="run 2", verdict="no_forest_at_cutoff"))
+    live = store.esg_evidence.for_project(pr.project_id)
+    assert [e.evidence_id for e in live] == [second.evidence_id]
+    assert len(store.esg_evidence.for_project(pr.project_id, include_superseded=True)) == 2
+    assert store.esg_evidence.get(first.evidence_id).superseded is True
+    assert store.esg_evidence.review(second.evidence_id, "accepted_by_team", "head@x.in", "checked on site")
+    assert store.esg_evidence.get(second.evidence_id).status == "accepted_by_team"

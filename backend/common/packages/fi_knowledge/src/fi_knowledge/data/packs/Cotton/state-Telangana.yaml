@@ -1,0 +1,19 @@
+# Hand-written state pack (1 Dec 2026). Every block cites sources/registry.csv IDs ("+" = several).
+# status: draft = sourced, NOT yet reviewed by an agronomist. Do not raise to reviewed without sign-off.
+schema_version: 1
+crop: Cotton
+level: state
+scope_id: Telangana
+common:
+  harvest:
+    source: ICAR-CICR-CALENDAR+FI-TESTFARMS-2026
+    status: draft
+    kind: multi_pick
+    first_pick_das: 115
+    last_pick_das: 190
+    earliest_month_day: [10, 15]
+    latest_month_day: [12, 31]
+    note: >-
+      Telangana cotton is picked from late October and finished in December. Test farms
+      2026 (4 fields): last harvest 10-25 Dec, 148-191 days after sowing; canopy decline
+      (boll opening) from ~110 days. The national rule ran picking into February-March.

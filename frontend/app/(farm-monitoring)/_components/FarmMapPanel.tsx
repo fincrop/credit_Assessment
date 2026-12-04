@@ -4,9 +4,10 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AoiMap, type MapHover } from '../../(classification-monitoring)/classification/components/AoiMap';
 import { rasterPreviewUrl, rasterValuesUrl } from '../_lib/api';
 import type { Frame, ParcelView, RasterLegend, StressLook, ValueGrid } from '../_lib/types';
+import { GAP_FILL_LABELS } from '../_lib/types';
 import type { ChartMark, StageBand } from './charts';
 import { Field3D } from './Field3D';
-import { LOOK_STYLE, daysBetween, sentenceCase } from './ui';
+import { LOOK_STYLE, daysBetween, farmName, sentenceCase } from './ui';
 
 export const INDEX_OPTIONS: Array<{ key: string; label: string; short: string; help: string }> = [
   { key: 'ndvi', label: 'Crop vigour (NDVI)', short: 'Crop vigour', help: 'Canopy greenness and biomass (NDVI)' },
@@ -69,6 +70,16 @@ export function fmtValue(product: string, v: number, legend?: RasterLegend): str
   if (product === 'vh' || product === 'vv') return `${v.toFixed(1)} dB`;
   if (product === 'anomaly') return `z ${v >= 0 ? '+' : ''}${v.toFixed(1)}`;
   return v.toFixed(2);
+}
+
+/** One pixel against the farm average, in the layer's own units ("0.06 above the farm average"). */
+function vsAverage(product: string, v: number, mean: number, legend?: RasterLegend): string {
+  const d = v - mean;
+  const tol = product === 'vh' || product === 'vv' ? 0.5 : product === 'anomaly' ? 0.2 : 0.02;
+  if (Math.abs(d) < tol) return 'Same as the farm average';
+  const size = product === 'vh' || product === 'vv' ? `${Math.abs(d).toFixed(1)} dB`
+    : product === 'anomaly' ? Math.abs(d).toFixed(1) : Math.abs(d).toFixed(2);
+  return `${size} ${d > 0 ? 'above' : 'below'} the farm average (${fmtValue(product, mean, legend)})`;
 }
 
 function shortDate(iso: string, year = true): string {
@@ -156,7 +167,8 @@ export function FarmMapPanel({
     () =>
       farm && farm.geometry?.type !== 'Point'
         ? { type: 'FeatureCollection', features: [{ type: 'Feature', geometry: farm.geometry,
-            properties: { field_id: farm.parcel_id, crop: farm.declared_crop || 'farm', name: farm.external_ref } }] }
+            // The hover box below describes the farm and the pixel; no Leaflet label on top of it.
+            properties: { field_id: farm.parcel_id, crop: farm.declared_crop || 'farm', name: farmName(farm), tooltip: false } }] }
         : null,
     [farm]
   );
@@ -205,8 +217,11 @@ export function FarmMapPanel({
   const prev = at > 0 ? list[at - 1] : null;
   const next = at >= 0 && at < list.length - 1 ? list[at + 1] : null;
   const MAP_H = 'h-[440px] lg:h-[520px]';
-  // The stage calendar first: an image's own stage is the stage of the run that archived it.
-  const stageOf = (f: Frame) => bands.find((b) => f.observed_on >= b.start && f.observed_on <= b.end)?.label || f.stage || null;
+  // An image's stored stage is the stage of the run that archived it, so it is only a fallback
+  // for backends without a stage calendar.
+  const stageOf = (f: Frame) => (bands.length
+    ? bands.find((b) => f.observed_on >= b.start && f.observed_on <= b.end)?.label ?? null
+    : f.stage || null);
 
   return (
     <section aria-label="Satellite map" tabIndex={-1}
@@ -268,19 +283,27 @@ export function FarmMapPanel({
         <StepButton side="left" target={prev} onClick={() => step(-1)} />
         <StepButton side="right" target={next} onClick={() => step(1)} />
 
-        {/* Hover value */}
+        {/* Hover value: this 10 m cell against the farm average, on the crop stage of that date */}
         {view === 'map' && hover && hv != null && frame && (
           <div
-            className="pointer-events-none absolute z-[1150] whitespace-nowrap rounded-lg bg-shell/95 px-2.5 py-1.5 text-[11px] text-white shadow-overlay"
+            className="pointer-events-none absolute z-[1150] flex max-w-[280px] flex-col gap-0.5 rounded-lg bg-shell/95 px-3 py-2 text-[11.5px] text-white shadow-overlay"
             style={{ left: hover.x + 14, top: hover.y + 14 }}
           >
-            <p className="flex items-center gap-1.5 text-xs font-semibold">
-              {hvClass && <span className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: hvClass.color }} />}
+            <p className="truncate text-[10.5px] text-shell-muted">
+              {[farmName(farm), farm?.declared_crop ? sentenceCase(farm.declared_crop) : null,
+                farm?.area_ha != null ? `${farm.area_ha.toFixed(2)} ha` : null].filter(Boolean).join(' · ')}
+            </p>
+            <p className="flex items-center gap-1.5 text-[13px] font-semibold">
+              {hvClass && <span className="inline-block h-2.5 w-2.5 shrink-0 rounded-sm" style={{ background: hvClass.color }} />}
               {opt?.short} {fmtValue(product, hv, legend)}{hvClass && legend?.kind !== 'classes' ? ` · ${hvClass.label}` : ''}
             </p>
             {hvClass?.meaning && <p className="text-shell-ink">{hvClass.meaning}</p>}
-            <p className="text-shell-ink">
-              {shortDate(frame.observed_on)}{frame.stage ? ` · ${sentenceCase(frame.stage)}` : ''}
+            {legend?.kind !== 'classes' && mean != null && (
+              <p className="text-shell-ink">{vsAverage(product, hv, mean, legend)}</p>
+            )}
+            <p className="text-shell-muted">
+              {[shortDate(frame.observed_on), das(frame.observed_on) != null ? `day ${das(frame.observed_on)}` : null,
+                stageOf(frame) ? sentenceCase(stageOf(frame)!) : null].filter(Boolean).join(' · ')}
             </p>
           </div>
         )}
@@ -387,6 +410,9 @@ function DateStrip({
                 stageOf(current) ? sentenceCase(stageOf(current)!) : null,
                 look,
                 clear != null ? `${Math.round(clear * 100)}% cloud-free` : null,
+                current.imputed && current.quality
+                  ? `Cloud gaps filled: ${GAP_FILL_LABELS[current.quality.kind] ?? current.quality.kind}, ${Math.round(current.quality.confidence * 100)}% confidence`
+                  : null,
                 `image ${at + 1} of ${frames.length}`,
               ].filter(Boolean).join(' · ')}
             </p>

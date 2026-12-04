@@ -10,7 +10,7 @@
  * refuse. Edge-safe: no Node imports, proxy.ts runs this.
  */
 
-export type Role = 'super_admin' | 'bank' | 'agribusiness' | 'esg' | 'cluster' | 'farmer';
+export type Role = 'super_admin' | 'bank' | 'agribusiness' | 'esg' | 'cluster' | 'farmer' | 'pending';
 
 export type Module = 'overview' | 'credit' | 'agristack' | 'farm' | 'cluster' | 'esg' | 'admin';
 
@@ -21,15 +21,22 @@ export const ROLE_LABELS: Record<Role, string> = {
   esg: 'ESG / Carbon',
   cluster: 'Cluster-level user',
   farmer: 'Farmer',
+  pending: 'Awaiting access',
 };
+
+/** Roles a Super Admin can give a login (everything except the sign-up holding role). */
+export const ASSIGNABLE_ROLES: Role[] = ['super_admin', 'bank', 'agribusiness', 'esg', 'cluster', 'farmer'];
 
 const ROLE_MODULES: Record<Role, Module[]> = {
   super_admin: ['overview', 'credit', 'agristack', 'farm', 'cluster', 'esg', 'admin'],
-  bank: ['overview', 'credit', 'agristack', 'farm', 'cluster'],
-  agribusiness: ['overview', 'agristack', 'farm', 'cluster'],
-  esg: ['overview', 'esg'],
+  // ESG serves every client type (28 Nov 2026): lenders (climate risk), agribusiness (EUDR,
+  // BRSR value chain) and carbon / ESG clients, who also register their project plots.
+  bank: ['overview', 'credit', 'agristack', 'farm', 'cluster', 'esg'],
+  agribusiness: ['overview', 'agristack', 'farm', 'cluster', 'esg'],
+  esg: ['overview', 'agristack', 'farm', 'esg'],
   cluster: ['cluster'],
   farmer: ['farm'],
+  pending: [],
 };
 
 /**
@@ -61,6 +68,8 @@ export function normalizeRole(raw: string | null | undefined): Role {
       return 'cluster';
     case 'farmer':
       return 'farmer';
+    case 'pending':
+      return 'pending';
     default:
       return 'super_admin';
   }
@@ -89,6 +98,7 @@ const RULES: Rule[] = [
   { prefix: '/classification', anyOf: ['cluster'] },
   { prefix: '/monitoring', anyOf: ['cluster'] },
   { prefix: '/esg', anyOf: ['esg'] },
+  { prefix: '/admin', anyOf: ['admin'] },
 
   { prefix: '/api/assess', anyOf: ['credit'] },
   { prefix: '/api/assessments', anyOf: ['credit'] },
@@ -104,7 +114,12 @@ const RULES: Rule[] = [
   { prefix: '/api/classification', anyOf: ['cluster'] },
   { prefix: '/api/monitoring', anyOf: ['cluster'] },
   { prefix: '/api/clusters', anyOf: ['cluster'] },
+  { prefix: '/api/esg', anyOf: ['esg'] },
+  { prefix: '/api/admin', anyOf: ['admin'] },
 ];
+
+/** All a login awaiting approval may reach: the waiting page and its own session. */
+const PENDING_PATHS = ['/pending', '/api/me', '/api/logout'];
 
 function matches(rule: Rule, pathname: string): boolean {
   if (rule.exact) return pathname === rule.prefix;
@@ -113,6 +128,7 @@ function matches(rule: Rule, pathname: string): boolean {
 
 /** True when the role may open this page or call this API. Unlisted paths are open to any signed-in user. */
 export function canAccessPath(role: Role, pathname: string): boolean {
+  if (role === 'pending') return PENDING_PATHS.some((p) => pathname === p || pathname.startsWith(p + '/'));
   let best: Rule | null = null;
   for (const rule of RULES) {
     if (matches(rule, pathname) && (!best || rule.prefix.length > best.prefix.length)) best = rule;
@@ -160,7 +176,15 @@ const CLUSTER: NavItem = {
   ],
 };
 
-const ESG: NavItem = { code: 'ES', label: 'ESG & Carbon DMRV', href: '/esg' };
+const ESG: NavItem = {
+  code: 'ES',
+  label: 'ESG & Carbon DMRV',
+  href: '/esg',
+  children: [
+    { label: 'Projects', href: '/esg' },
+    { label: 'New project', href: '/esg?new=1' },
+  ],
+};
 const OVERVIEW: NavItem = { code: 'OV', label: 'Overview', href: '/' };
 
 export function navFor(role: Role): NavSection[] {
@@ -168,18 +192,26 @@ export function navFor(role: Role): NavSection[] {
     case 'super_admin':
       return [
         { title: 'Workspace', items: [OVERVIEW, CREDIT, FARM, CLUSTER, ESG] },
-        { title: 'Administration', items: [{ code: 'AS', label: 'AgriStack API sandbox', href: '/agristack' }] },
+        {
+          title: 'Administration',
+          items: [
+            { code: 'OU', label: 'Organisations & users', href: '/admin' },
+            { code: 'AS', label: 'AgriStack API sandbox', href: '/agristack' },
+          ],
+        },
       ];
     case 'bank':
-      return [{ title: 'Workspace', items: [OVERVIEW, CREDIT, { ...FARM, children: undefined }, CLUSTER] }];
+      return [{ title: 'Workspace', items: [OVERVIEW, CREDIT, { ...FARM, children: undefined }, CLUSTER, ESG] }];
     case 'agribusiness':
-      return [{ title: 'Workspace', items: [OVERVIEW, FARM, CLUSTER] }];
+      return [{ title: 'Workspace', items: [OVERVIEW, FARM, CLUSTER, ESG] }];
     case 'esg':
-      return [{ title: 'Workspace', items: [OVERVIEW, ESG] }];
+      return [{ title: 'Workspace', items: [OVERVIEW, ESG, FARM] }];
     case 'cluster':
       return [{ title: 'Workspace', items: [CLUSTER] }];
     case 'farmer':
       return [{ title: 'Workspace', items: [{ code: 'MF', label: 'My farms', href: '/farm-monitoring' }] }];
+    case 'pending':
+      return [{ title: 'Workspace', items: [{ code: 'AW', label: 'Access pending', href: '/pending' }] }];
   }
 }
 

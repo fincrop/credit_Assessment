@@ -34,6 +34,8 @@ TABLES = {
     "ground_truth": "ground_truth",
     "rasters": "parcel_rasters",
     "baselines": "village_baselines",
+    "esg_projects": "esg_projects",
+    "esg_evidence": "esg_evidence",
 }
 
 _INDEXES = {
@@ -64,6 +66,13 @@ _INDEXES = {
     "village_baselines": [
         "CREATE INDEX IF NOT EXISTS village_baselines_season_asof ON village_baselines "
         "((doc->>'village_key'), (doc->>'season'), (doc->'year'), (doc->>'as_of'))",
+    ],
+    "esg_projects": [
+        "CREATE INDEX IF NOT EXISTS esg_projects_tenant_org ON esg_projects ((doc->>'tenant'), (doc->>'org_id'))",
+    ],
+    "esg_evidence": [
+        "CREATE INDEX IF NOT EXISTS esg_evidence_project ON esg_evidence "
+        "((doc->>'project_id'), (doc->>'framework'), (doc->>'parcel_id'), (doc->>'check'))",
     ],
     "parcel_rasters": [
         "CREATE INDEX IF NOT EXISTS parcel_rasters_product_date ON parcel_rasters "

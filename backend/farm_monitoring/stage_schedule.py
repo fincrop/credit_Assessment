@@ -31,6 +31,26 @@ def _date(v: Any) -> Optional[date]:
         return None
 
 
+def harvest_cut(parcel: Any, state: Any) -> Optional[date]:
+    """The day the crop is over: the farmer's declared harvest, else the harvest seen in
+    the imagery. From this day the stage is ``harvested``, whatever the indices do after
+    it (weeds or the next crop greening the field are not this crop's maturity)."""
+    return _date(getattr(parcel, "declared_harvest", None)) or _date(getattr(state, "harvest_observed", None))
+
+
+def stage_on(schedule: Optional[list[dict]], day: Optional[date]) -> Optional[str]:
+    """The schedule's stage on ``day`` (None outside it or without a schedule)."""
+    if not schedule or day is None:
+        return None
+    iso = day.isoformat()
+    if iso < schedule[0]["start"]:
+        return "pre-sowing"
+    for band in schedule:
+        if band["start"] <= iso <= band["end"]:
+            return band["stage"]
+    return schedule[-1]["stage"] if iso > schedule[-1]["end"] else None
+
+
 def stage_schedule(parcel: Any, state: Any) -> Optional[list[dict]]:
     """``[{"stage", "start", "end"}, ...]`` from sowing to the end of the season, or None."""
     crop = (getattr(parcel, "declared_crop", None) or "").strip()
@@ -67,11 +87,14 @@ def stage_schedule(parcel: Any, state: Any) -> Optional[list[dict]]:
         if d and d > end:
             end = d
     end = min(end, sow + timedelta(days=MAX_DAYS))
+    cut = harvest_cut(parcel, state)
+    if cut and cut > end:
+        end = min(cut, sow + timedelta(days=MAX_DAYS))
 
     out: list[dict] = []
     day = sow
     while day <= end:
-        name = engine._crop_stage(kb, key, sow, day, stretch, curve, False)
+        name = "harvested" if cut and day >= cut else engine._crop_stage(kb, key, sow, day, stretch, curve, False)
         if out and out[-1]["stage"] == name:
             out[-1]["end"] = day.isoformat()
         else:

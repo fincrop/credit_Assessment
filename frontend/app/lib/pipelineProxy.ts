@@ -12,6 +12,9 @@ import { verifyJWT } from './jwt';
 export interface ConsoleUser {
   id: string;
   email: string;
+  role?: string;
+  org_id?: string | null;
+  org_role?: 'head' | 'member' | null;
 }
 
 export async function requireConsoleUser(
@@ -22,7 +25,15 @@ export async function requireConsoleUser(
   if (!payload?.email) {
     return { response: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }) };
   }
-  return { user: { id: String(payload.id ?? ''), email: String(payload.email) } };
+  return {
+    user: {
+      id: String(payload.id ?? ''),
+      email: String(payload.email),
+      role: payload.role,
+      org_id: payload.org_id ?? null,
+      org_role: payload.org_role ?? null,
+    },
+  };
 }
 
 export function gatewayBaseUrl(): string | null {
@@ -42,7 +53,9 @@ export function gatewayHeaders(extra: Record<string, string> = {}): Record<strin
 export async function forwardToGateway(
   req: NextRequest,
   upstreamPath: string,
-  timeoutMs = Number(process.env.PIPELINE_DOWNLOAD_TIMEOUT_MS || 120000)
+  timeoutMs = Number(process.env.PIPELINE_DOWNLOAD_TIMEOUT_MS || 120000),
+  /** Extra headers, e.g. the caller's Farm Monitoring scope (lib/ownerScope farmScopeHeaders). */
+  extraHeaders: Record<string, string> = {}
 ): Promise<NextResponse> {
   const base = gatewayBaseUrl();
   if (!base) {
@@ -54,7 +67,7 @@ export async function forwardToGateway(
   const query = req.nextUrl.search || '';
   const init: RequestInit = {
     method: req.method,
-    headers: gatewayHeaders(req.method === 'GET' ? {} : { 'Content-Type': 'application/json' }),
+    headers: gatewayHeaders({ ...(req.method === 'GET' ? {} : { 'Content-Type': 'application/json' }), ...extraHeaders }),
     signal: AbortSignal.timeout(timeoutMs),
   };
   if (req.method !== 'GET' && req.method !== 'HEAD') {

@@ -22,6 +22,7 @@ import { apiErrorMessage, nonJsonApiMessage } from '../app/lib/httpJson';
 import { activeHref, canAccessPath, homeFor, navFor, normalizeRole } from '../app/lib/access';
 import { recentSeasons, seasonFor, parseSeason } from '../app/lib/season';
 import { aggregateRegions } from '../app/lib/regionCompare';
+import { canSeeRecord, farmScopeHeaders, jobOwnerFilter, ownerFields, ownerFilter, scopeOf } from '../app/lib/ownerScope';
 
 let failures = 0;
 const t = (name: string, got: unknown, want: unknown) => {
@@ -294,7 +295,9 @@ t('Agri-Business alias maps to agribusiness', normalizeRole('Agri-Business'), 'a
 t('bank opens credit portfolio', canAccessPath('bank', '/credit'), true);
 t('bank opens farm monitoring (all client farms)', canAccessPath('bank', '/farm-monitoring/abc'), true);
 t('bank opens cluster analysis', canAccessPath('bank', '/clusters'), true);
-t('bank cannot open ESG', canAccessPath('bank', '/esg'), false);
+t('bank opens ESG (climate risk, EUDR)', canAccessPath('bank', '/esg'), true);
+t('cluster user cannot open ESG', canAccessPath('cluster', '/esg'), false);
+t('ESG proxy follows the ESG module', [canAccessPath('agribusiness', '/api/esg/projects'), canAccessPath('farmer', '/api/esg/projects')], [true, false]);
 t('bank cannot open the AgriStack sandbox', canAccessPath('bank', '/agristack'), false);
 t('bank can connect AgriStack', canAccessPath('bank', '/agristack/connect'), true);
 t('agribusiness cannot open credit', canAccessPath('agribusiness', '/dashboard'), false);
@@ -302,7 +305,7 @@ t('agribusiness cannot call credit APIs', canAccessPath('agribusiness', '/api/as
 t('agribusiness can connect AgriStack', canAccessPath('agribusiness', '/agristack/connect'), true);
 t('agribusiness may write farm-info (AgriStack register)', canAccessPath('agribusiness', '/api/farm-info'), true);
 t('agribusiness opens cluster analysis', canAccessPath('agribusiness', '/classification'), true);
-t('esg cannot open farm monitoring', canAccessPath('esg', '/farm-monitoring'), false);
+t('esg registers project plots in farm monitoring', canAccessPath('esg', '/farm-monitoring'), true);
 t('cluster user has no overview', canAccessPath('cluster', '/'), false);
 t('cluster user lands on clusters', homeFor('cluster'), '/clusters');
 t('farmer lands on own farms', homeFor('farmer'), '/farm-monitoring');
@@ -361,6 +364,33 @@ t('regions: village carries its taluka', rd.regions.find((r) => r.name === 'Bhoj
 const rcrop = aggregateRegions({ parcels: rp, farmers: rf, crop: 'cotton', today: '2026-11-28' });
 t('regions: crop filter keeps like with like', [rcrop.total.farm?.farms, rcrop.total.credit?.farmers, rcrop.total.credit?.avg_index], [2, 1, 80]);
 t('regions: no credit block without credit access', aggregateRegions({ parcels: rp, farmers: null, today: '2026-11-28' }).total.credit, null);
+
+// --- organisations: who sees which record ---
+
+const admin = { id: 'a1', email: 'admin@x.in', role: 'super_admin' };
+const legacyAdmin = { id: 'a2', email: 'old@x.in', role: 'user' };
+const head = { id: 'h1', email: 'head@bank.in', role: 'bank', org_id: 'org1', org_role: 'head' as const };
+const execA = { id: 'e1', email: 'a@bank.in', role: 'bank', org_id: 'org1', org_role: 'member' as const };
+const solo = { id: 's1', email: 'solo@x.in', role: 'agribusiness' };
+t('scope: super admin sees all', [scopeOf(admin), scopeOf(legacyAdmin)], ['all', 'all']);
+t('scope: head sees the organisation', ownerFilter(head), { org_id: 'org1' });
+t('scope: executive sees own records only', ownerFilter(execA), { $or: [{ created_by: 'a@bank.in' }, { user_id: 'e1' }] });
+t('scope: a head without an organisation is just own', scopeOf({ ...head, org_id: null }), 'own');
+t('scope: super admin filter is empty', ownerFilter(admin), {});
+t('scope: job filter uses requested_by', jobOwnerFilter(solo), { $or: [{ requested_by: 'solo@x.in' }, { requested_by_user_id: 's1' }] });
+t('scope: new records carry the organisation', ownerFields(execA), { created_by: 'a@bank.in', user_id: 'e1', org_id: 'org1' });
+t('scope: no organisation, no org_id field', 'org_id' in ownerFields(solo), false);
+t('scope: head sees an executive record', canSeeRecord(head, { created_by: 'a@bank.in', org_id: 'org1' }), true);
+t('scope: executive cannot see a colleague', canSeeRecord(execA, { created_by: 'b@bank.in', org_id: 'org1' }), false);
+t('scope: head cannot see another organisation', canSeeRecord(head, { created_by: 'x@agri.in', org_id: 'org2' }), false);
+t('scope: farm headers for a head', farmScopeHeaders(head), { 'X-Actor': 'head@bank.in', 'X-Actor-Org': 'org1', 'X-Scope-Org': 'org1' });
+t('scope: farm headers for an executive', farmScopeHeaders(execA)['X-Scope-User'], 'a@bank.in');
+t('scope: super admin sends no restriction', ['X-Scope-Org', 'X-Scope-User'].some((k) => k in farmScopeHeaders(admin)), false);
+t('pending sign-up opens nothing but the waiting page',
+  [canAccessPath('pending', '/'), canAccessPath('pending', '/api/farms'), canAccessPath('pending', '/pending'), canAccessPath('pending', '/api/location/states')],
+  [false, false, true, false]);
+t('pending lands on the waiting page', homeFor('pending'), '/pending');
+t('only super admin opens administration', [canAccessPath('super_admin', '/admin'), canAccessPath('bank', '/admin'), canAccessPath('bank', '/api/admin/users')], [true, false, false]);
 
 console.log(failures === 0 ? '\nall checks pass' : `\n${failures} FAILED`);
 process.exit(failures === 0 ? 0 : 1);

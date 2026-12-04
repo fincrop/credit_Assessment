@@ -28,6 +28,7 @@ import service_runtime as rt  # noqa: E402
 from classification_monitoring.api import router as classification_monitoring_router  # noqa: E402
 from credit_assessment import api as credit_api  # noqa: E402
 from farm_monitoring.api import routes as farm_monitoring_router  # noqa: E402
+from esg_carbon.api import router as esg_carbon_router  # noqa: E402
 from service_runtime import verify_service_key  # noqa: E402
 
 
@@ -88,3 +89,5 @@ app.include_router(credit_api.router)
 app.include_router(classification_monitoring_router)
 # Field Registry (WP5): POST /v1/parcels and friends, behind the same service key.
 app.include_router(farm_monitoring_router, dependencies=[Depends(verify_service_key)])
+# ESG & Carbon (DMRV): projects, framework checks, evidence and packs, behind the same key.
+app.include_router(esg_carbon_router, dependencies=[Depends(verify_service_key)])

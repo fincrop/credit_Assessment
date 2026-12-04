@@ -111,6 +111,16 @@ class Calendar(_Block):
     onset_rule: Optional[OnsetRule] = None
     monitor_start: Optional[tuple[int, int]] = None       # (month, day) data window start
     sowing_search: Optional[SowingSearch] = None
+    # Seedling age at transplanting (nursery days). A farmer's date for a transplanted
+    # crop is the transplanting date; the crop's clock started this many days earlier.
+    transplant_age_days: Optional[int] = None
+
+    @field_validator("transplant_age_days")
+    @classmethod
+    def _age(cls, v):
+        if v is not None and not 0 <= v <= 60:
+            raise ValueError(f"transplant_age_days must be 0-60, got {v}")
+        return v
 
     @field_validator("sow_months", "peak_months")
     @classmethod

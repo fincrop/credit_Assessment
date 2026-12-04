@@ -8,6 +8,7 @@
  */
 
 import { useEffect, useMemo, useState } from 'react';
+import { countBySeason, seasonIdOf } from './lib/season';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from './components/providers/AuthProvider';
@@ -26,6 +27,7 @@ const HEADLINE: Record<Role, string> = {
   esg: 'ESG & Carbon',
   cluster: 'Regional insights',
   farmer: 'My farms',
+  pending: 'Access pending',
 };
 
 type Attention = { key: string; tone: 'warn' | 'info' | 'bad'; title: string; meta: string; module: string; href: string };
@@ -90,9 +92,20 @@ export default function OverviewPage() {
       }),
     [farmers, scope]
   );
+  const { inScope, inSeason } = scope;
+  const locatedParcels = useMemo(
+    () => (parcels ?? []).filter((p) => p.status !== 'retired' && inScope(p.lgd?.state, p.lgd?.district)),
+    [parcels, inScope]
+  );
+  // Farms per crop season for the top bar's season picker, then the picked season's farms.
+  const { setSeasonCounts } = scope;
+  useEffect(() => {
+    setSeasonCounts(parcels ? countBySeason(locatedParcels, seasonIdOf) : null);
+    return () => setSeasonCounts(null);
+  }, [parcels, locatedParcels, setSeasonCounts]);
   const scopedParcels = useMemo(
-    () => (parcels ?? []).filter((p) => p.status !== 'retired' && scope.inScope(p.lgd?.state, p.lgd?.district)),
-    [parcels, scope]
+    () => locatedParcels.filter((p) => inSeason(seasonIdOf(p))),
+    [locatedParcels, inSeason]
   );
 
   if (loading || !user) {
@@ -136,7 +149,7 @@ export default function OverviewPage() {
     attention.push({
       key: 'pend-' + p.parcel_id,
       tone: 'info',
-      title: `${p.external_ref || p.parcel_id}: boundary to confirm`,
+      title: `${p.farm_code || p.external_ref || p.parcel_id}: boundary to confirm`,
       meta: [p.declared_crop, p.lgd?.village, p.lgd?.district].filter(Boolean).join(' · ') || 'Registered from a pin',
       module: 'Farm',
       href: `/farm-monitoring/${encodeURIComponent(p.parcel_id)}`,
@@ -146,7 +159,7 @@ export default function OverviewPage() {
     attention.push({
       key: 'rej-' + p.parcel_id,
       tone: 'bad',
-      title: `${p.external_ref || p.parcel_id}: not monitorable`,
+      title: `${p.farm_code || p.external_ref || p.parcel_id}: not monitorable`,
       meta: 'Failed the viability or land-cover check',
       module: 'Farm',
       href: `/farm-monitoring/${encodeURIComponent(p.parcel_id)}`,

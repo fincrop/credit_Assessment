@@ -73,16 +73,20 @@ common:
     kind: single
     window_half_days: 12
   curves:
-    source: LEGACY-CURVES-PARAM
+    source: LEGACY-CURVES-PARAM+FI-TESTFARMS-2026
     status: template
-    note: Rainfed Deccan timings used as a generic shape outside Marathwada
+    note: >-
+      Deccan rise; decline moved to match the crop calendar (median 110 days) and the
+      abrupt drop of uprooting seen on test fields (Rajula 2026: drop 98-106 DAS). The old
+      decline (t_fall 105, k_fall 0.10) left the canopy until ~135 DAS and made real
+      groundnut fit soybean better. Marathwada keeps its own curve.
     ndvi:
       t_rise: 30.0
       k_rise: 0.12
-      t_fall: 105.0
-      k_fall: 0.1
+      t_fall: 98.0
+      k_fall: 0.2
       base: 0.18
-      peak: 0.74
+      peak: 0.8
       perennial: false
       n_fields: 0
       curve_source: parametric_default
