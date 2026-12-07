@@ -96,6 +96,7 @@ from __future__ import annotations
 
 import logging
 import os
+import threading
 from datetime import datetime, timezone
 from typing import Dict, List, Optional
 
@@ -107,6 +108,26 @@ from utils.mongo_encoding import as_utc, to_mongo, utc_now
 logger = logging.getLogger(__name__)
 
 # Secrets: set MONGODB_URI in the environment (see .env). Never commit credentials.
+# One MongoClient per URI per process (a client is a thread-safe connection pool). Opening a
+# client costs a TLS handshake, a ping and the index checks below: seconds against Atlas, paid
+# on every request when each MongoDBHelper() opened its own.
+_CLIENTS: Dict[str, MongoClient] = {}
+_INDEXED: set = set()
+_CLIENTS_LOCK = threading.Lock()
+
+
+def _shared_client(uri: str) -> tuple[MongoClient, bool]:
+    """(client, new): the process's client for ``uri``, opened and pinged on first use."""
+    with _CLIENTS_LOCK:
+        client = _CLIENTS.get(uri)
+        if client is not None:
+            return client, False
+        client = MongoClient(uri, serverSelectionTimeoutMS=8000)
+        client.admin.command('ping')
+        _CLIENTS[uri] = client
+        return client, True
+
+
 _DB_NAME = os.environ.get("MONGODB_DATABASE") or os.environ.get("MONGODB_DB") or "agristack"
 _FARM_COLLECTION       = "farm_info"
 _ASSESSMENT_COLLECTION = "credit_assessments"
@@ -710,8 +731,7 @@ class MongoDBHelper:
 
     def _connect(self):
         try:
-            self.client = MongoClient(self.uri, serverSelectionTimeoutMS=8000)
-            self.client.admin.command('ping')
+            self.client, new = _shared_client(self.uri)
             self.db          = self.client[_DB_NAME]
             self.farms       = self.db[_FARM_COLLECTION]
             self.assessments = self.db[_ASSESSMENT_COLLECTION]
@@ -724,8 +744,13 @@ class MongoDBHelper:
             self.jobs = self.db["jobs"]
             self.evidence = self.db[_EVIDENCE_COLLECTION]
             self.score_history = self.db[_SCORE_HISTORY_COLLECTION]
-            self._ensure_indexes()
-            logger.info("✅ MongoDB connected  (pipeline v5.0 schema / index_v5)")
+            with _CLIENTS_LOCK:
+                first = self.uri not in _INDEXED
+                _INDEXED.add(self.uri)
+            if first:
+                self._ensure_indexes()           # once per process, not per request
+            if new:
+                logger.info("✅ MongoDB connected  (pipeline v5.0 schema / index_v5)")
         except ConnectionFailure as e:
             logger.error(f"❌ MongoDB connection failed: {e}")
             raise
@@ -1640,9 +1665,9 @@ class MongoDBHelper:
     # ── Connection management ─────────────────────────────────────────────
 
     def close(self):
-        if self.client:
-            self.client.close()
-            logger.info("🔌 MongoDB connection closed")
+        """Release this helper. The connection pool is shared by the process and stays open
+        (closing it would make the next helper pay the handshake again)."""
+        self.client = None
 
     def __enter__(self):
         return self

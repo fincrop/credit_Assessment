@@ -56,6 +56,8 @@ def stage_schedule(parcel: Any, state: Any) -> Optional[list[dict]]:
     crop = (getattr(parcel, "declared_crop", None) or "").strip()
     if not crop or state is None:
         return None
+    if getattr(state, "stage", None) == "no_crop_seen":
+        return None                    # no crop cycle in the imagery: no crop calendar to draw
     model = dict(getattr(state, "sowing_model", None) or {})
     if model.get("used") and model.get("date"):
         sow, stretch = _date(model["date"]), float(model.get("stretch") or 1.0)

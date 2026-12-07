@@ -4,7 +4,6 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AoiMap, type MapHover } from '../../(classification-monitoring)/classification/components/AoiMap';
 import { rasterPreviewUrl, rasterValuesUrl } from '../_lib/api';
 import type { Frame, ParcelView, RasterLegend, StressLook, ValueGrid } from '../_lib/types';
-import { GAP_FILL_LABELS } from '../_lib/types';
 import type { ChartMark, StageBand } from './charts';
 import { Field3D } from './Field3D';
 import { LOOK_STYLE, daysBetween, farmName, sentenceCase } from './ui';
@@ -268,14 +267,19 @@ export function FarmMapPanel({
         {/* Farm value at the chosen date */}
         {frame && !loading && (
           <div className={`pointer-events-none absolute top-3 z-[1100] rounded-[10px] bg-shell/90 px-3 py-2 text-white shadow-raised ${view === 'map' ? 'left-14' : 'left-3'}`}>
-            <p className="label-mono text-[10px] text-brand">Farm average</p>
+            <p className="label-mono text-[10px] text-brand">{legend?.kind === 'classes' ? 'Most of the field' : 'Farm average'}</p>
             <p className="font-display tabular text-xl font-semibold">
-              {opt?.short}{' '}
               {legend?.kind === 'classes'
-                ? (shareTop ? `${classOf(legend, Number(shareTop[0]))?.label ?? '—'} ${Math.round(shareTop[1] * 100)}%` : '—')
-                : mean != null ? fmtValue(product, mean, legend) : '—'}
+                ? (shareTop ? `${classOf(legend, Number(shareTop[0]))?.label ?? '—'} on ${Math.round(shareTop[1] * 100)}%` : '—')
+                : <>{opt?.short} {mean != null ? fmtValue(product, mean, legend) : '—'}</>}
               {meanClass && legend?.kind !== 'classes' && <span className="ml-1.5 text-sm font-medium text-shell-ink">{meanClass.label}</span>}
             </p>
+            {frame.imputed && (
+              <p className="mt-1 flex items-center gap-1.5 text-[11.5px] font-medium text-[#F2B8A0]">
+                <span aria-hidden className="grid h-4 w-4 place-items-center rounded-full bg-[#F2B8A0] text-[10px] font-bold text-shell">≈</span>
+                Cloudy · estimated value
+              </p>
+            )}
           </div>
         )}
 
@@ -335,6 +339,12 @@ export function FarmMapPanel({
       </div>
     </section>
   );
+}
+
+/** A cloudy pass in the same words everywhere: "Cloudy (12% clear) · estimated value". */
+function fillText(f: Frame): string {
+  const clear = f.clear_fraction != null ? ` (${Math.round(f.clear_fraction * 100)}% clear)` : '';
+  return `Cloudy${clear} · estimated value`;
 }
 
 /* ------------------------------------------------------------------ date strip */
@@ -406,14 +416,12 @@ function DateStrip({
           {current && (
             <p className="mt-0.5 text-[13px] text-shell-ink">
               {[
-                d != null ? `Day ${d} after sowing` : null,
+                d != null ? `DAS ${d}` : null,
                 stageOf(current) ? sentenceCase(stageOf(current)!) : null,
-                look,
-                clear != null ? `${Math.round(clear * 100)}% cloud-free` : null,
-                current.imputed && current.quality
-                  ? `Cloud gaps filled: ${GAP_FILL_LABELS[current.quality.kind] ?? current.quality.kind}, ${Math.round(current.quality.confidence * 100)}% confidence`
-                  : null,
-                `image ${at + 1} of ${frames.length}`,
+                // How clear the pass was; a cloudy one shows the index estimated from the passes around it.
+                current.imputed
+                  ? `Cloudy${clear != null ? ` (${Math.round(clear * 100)}% clear)` : ''}`
+                  : clear != null ? `Clear (${Math.round(clear * 100)}%)` : null,
               ].filter(Boolean).join(' · ')}
             </p>
           )}
@@ -438,17 +446,33 @@ function DateStrip({
               <div className="flex gap-1">
                 {g.items.map((f) => {
                   const on = f === current;
+                  const filled = !!f.imputed;
                   return (
                     <button key={f.raster_id} type="button" data-current={on} onClick={() => onPick(f.observed_on)}
                             aria-pressed={on}
-                            className={`h-9 shrink-0 rounded-[8px] px-2.5 font-mono text-[13px] tabular-nums ${on ? 'bg-brand font-semibold text-brand-ink' : 'bg-shell-2 text-shell-ink hover:bg-shell-3 hover:text-white'}`}>
+                            title={filled ? `${shortDate(f.observed_on)}: ${fillText(f)}` : undefined}
+                            aria-label={filled ? `${shortDate(f.observed_on)}, cloud gaps filled` : undefined}
+                            className={`relative h-9 shrink-0 rounded-[8px] px-2.5 font-mono text-[13px] tabular-nums ${filled ? 'outline-dashed outline-1 -outline-offset-2 outline-[#F2B8A0]' : ''} ${on ? 'bg-brand font-semibold text-brand-ink' : 'bg-shell-2 text-shell-ink hover:bg-shell-3 hover:text-white'}`}>
                       {shortDate(f.observed_on, false)}
+                      {filled && (
+                        <span aria-hidden className="absolute -right-1 -top-1 grid h-4 w-4 place-items-center rounded-full bg-[#F2B8A0] text-[10px] font-bold leading-none text-shell">
+                          ≈
+                        </span>
+                      )}
                     </button>
                   );
                 })}
               </div>
             </div>
           ))}
+          {frames.some((f) => f.imputed) && (
+            <div className="flex shrink-0 flex-col justify-end">
+              <span className="flex h-9 items-center gap-1.5 whitespace-nowrap px-1 text-[11.5px] text-shell-muted">
+                <span aria-hidden className="grid h-4 w-4 place-items-center rounded-full bg-[#F2B8A0] text-[10px] font-bold text-shell">≈</span>
+                {frames.filter((f) => f.imputed).length} cloud-filled
+              </span>
+            </div>
+          )}
           {seasonEnd && frames.length > 0 && seasonEnd > frames[frames.length - 1].observed_on && (
             <div className="flex shrink-0 flex-col justify-end">
               <span className="grid h-9 place-items-center rounded-[8px] border border-dashed border-shell-line px-2.5 font-mono text-[12px] text-shell-muted">

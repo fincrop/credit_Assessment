@@ -228,39 +228,46 @@ _SCORED_LOOKS = ("healthy", "mild", "moderate", "severe")
 _RISK_WINDOW_TYPES = ("pest_risk_window", "disease_risk_window")
 
 
-def _parcel_summary(store, parcel, today: date) -> Dict[str, Any]:
+_SUMMARY_STATE_FIELDS = ("as_of", "season", "year", "stage", "das", "crop_observed", "pixel_class", "looks",
+                         "last_clear_observation", "harvest_start", "harvest_end", "picks")
+
+
+def _iso(v: Any) -> Optional[str]:
+    return v.isoformat() if hasattr(v, "isoformat") else (str(v)[:10] if v else None)
+
+
+def _parcel_summary(parcel, latest: Optional[dict], alerts: list[dict], today: date) -> Dict[str, Any]:
     """What the farm list shows per farm, from the latest stored state and alerts (no imagery).
 
     `health` is the latest look scored against the village cohort or the crop reference;
     it stays None for village-context parcels and when no look could be compared."""
-    latest = store.states.latest(parcel.parcel_id)
-    alerts = store.alerts.for_parcel(parcel.parcel_id)
-    windows = [a for a in alerts if a.type in _RISK_WINDOW_TYPES]
+    t = today.isoformat()
+    windows = [a for a in alerts if a.get("type") in _RISK_WINDOW_TYPES]
     out: Dict[str, Any] = {
         "monitored": latest is not None,
-        "risk_windows_open": sum(1 for a in windows if a.starts <= today <= a.expires),
-        "risk_windows_upcoming": sum(1 for a in windows if a.starts > today),
+        "risk_windows_open": sum(1 for a in windows if (_iso(a.get("starts")) or "") <= t <= (_iso(a.get("expires")) or "")),
+        "risk_windows_upcoming": sum(1 for a in windows if (_iso(a.get("starts")) or "") > t),
         "risk_windows_season": len(windows),
     }
     if latest is None:
         return out
-    looks = latest.looks or []
+    looks = latest.get("looks") or []
     scored = [lk for lk in looks if (lk.get("class") if isinstance(lk, dict) else None) in _SCORED_LOOKS]
-    village_only = (latest.pixel_class or parcel.pixel_class) == "village_context"
-    next_pick = next((p for p in (latest.picks or []) if isinstance(p, dict) and p.get("status") in ("due", "upcoming")), None)
+    village_only = (latest.get("pixel_class") or parcel.pixel_class) == "village_context"
+    next_pick = next((p for p in (latest.get("picks") or []) if isinstance(p, dict) and p.get("status") in ("due", "upcoming")), None)
     out.update({
-        "as_of": latest.as_of.isoformat(),
-        "season": latest.season,          # the crop season the pipeline monitored (console season filter)
-        "season_year": latest.year,
-        "stage": latest.stage,
-        "das": latest.das,
-        "crop_observed": latest.crop_observed,
+        "as_of": _iso(latest.get("as_of")),
+        "season": latest.get("season"),          # the crop season the pipeline monitored (console season filter)
+        "season_year": latest.get("year"),
+        "stage": latest.get("stage"),
+        "das": latest.get("das"),
+        "crop_observed": latest.get("crop_observed"),
         "health": None if village_only or not scored else scored[-1]["class"],
         "health_date": None if village_only or not scored else scored[-1].get("date"),
         "village_context": village_only,
-        "last_clear_observation": latest.last_clear_observation.isoformat() if latest.last_clear_observation else None,
-        "harvest_start": latest.harvest_start.isoformat() if latest.harvest_start else None,
-        "harvest_end": latest.harvest_end.isoformat() if latest.harvest_end else None,
+        "last_clear_observation": _iso(latest.get("last_clear_observation")),
+        "harvest_start": _iso(latest.get("harvest_start")),
+        "harvest_end": _iso(latest.get("harvest_end")),
         "next_pick": next_pick,
     })
     return out
@@ -301,11 +308,18 @@ def list_parcels(status: Optional[str] = Query(None, pattern="^(active|pending_b
                                            org_id=scope.org, registered_by=scope.user)
     rows = []
     today = date.today()
+    states: dict = {}
+    alerts: dict = {}
+    if summary:
+        # Two queries for the whole list (latest states, alerts), only the fields the list shows.
+        ids = [p.parcel_id for p in parcels]
+        states = store.states.latest_for_parcels(ids, _SUMMARY_STATE_FIELDS)
+        alerts = store.alerts.for_parcels(ids, ("type", "starts", "expires"))
     for p in parcels:
         row = _out(p)
         if summary:
             try:
-                row["summary"] = _parcel_summary(store, p, today)
+                row["summary"] = _parcel_summary(p, states.get(p.parcel_id), alerts.get(p.parcel_id) or [], today)
             except Exception as exc:  # noqa: BLE001 - one bad record must not blank the list
                 logger.warning("summary for %s failed: %s", p.parcel_id, exc)
                 row["summary"] = None
@@ -364,49 +378,114 @@ def _png_response(png: bytes, bounds: Any) -> Response:
                     headers={"Cache-Control": "private, max-age=86400", "X-Bounds": json.dumps(bounds)})
 
 
-@router.get("/{parcel_id}/dashboard")
-def parcel_dashboard(parcel_id: str, x_tenant: Optional[str] = Header(default=None),
-                     store=Depends(get_storage)) -> Dict[str, Any]:
-    """The farm page in one call: farm, latest state, this season's history, alerts, weather with
-    its events, and the index of this season's images (no pixels, no signed URLs: fast)."""
-    from fi_platform.storage import village_key
+# Reads a farm-page part needs that do not depend on each other run side by side (the storage
+# pool has several connections). The ownership check stays in the request's own thread: it
+# reads the caller's organisation scope from a context variable.
+_READS = None
 
+
+def _reads():
+    global _READS
+    if _READS is None:
+        from concurrent.futures import ThreadPoolExecutor
+
+        _READS = ThreadPoolExecutor(8, thread_name_prefix="fm-read")
+    return _READS
+
+
+def _frames(store, parcel_id: str, season: str, year: int) -> tuple[list, dict]:
+    """This season's images as a light index (no pixels, no signed URLs) and their legends."""
     from farm_monitoring import palettes
+
+    frames, legends = [], {}
+    for r in store.rasters.index_for_parcel(parcel_id, season, year):
+        if not r.get("observed_on"):
+            continue
+        meta = r.get("meta") or {}
+        product = r.get("product")
+        if product not in legends and palettes.legend(product) is not None:
+            legends[product] = palettes.legend(product)
+        frames.append({"raster_id": r["raster_id"], "product": product, "observed_on": str(r["observed_on"])[:10],
+                       "bounds": r.get("bounds") or meta.get("preview_bounds"), "stats": meta.get("stats") or {},
+                       "stage": r.get("stage"), "sensor": r.get("sensor"), "clear_fraction": r.get("clear_fraction"),
+                       # A cloud-filled image: its quality label and confidence for this farm.
+                       "imputed": bool(meta.get("imputed")), "quality": meta.get("quality")})
+    return frames, legends
+
+
+def _weather(latest) -> Dict[str, Any]:
     from farm_monitoring.state_updater import weather_events
 
+    weather = dict(latest.weather or {})
+    if weather.get("days"):
+        weather["events"] = weather_events(weather["days"], latest.season)
+    return weather
+
+
+@router.get("/{parcel_id}/summary")
+def parcel_summary(parcel_id: str, x_tenant: Optional[str] = Header(default=None),
+                   store=Depends(get_storage)) -> Dict[str, Any]:
+    """The farm page's first, small call: farm, latest state (no weather), alerts, the stage
+    calendar and the village baseline. Images and weather come in their own calls."""
+    from fi_platform.storage import village_key
+
+    from farm_monitoring.stage_schedule import safe_stage_schedule
+
+    f_latest = _reads().submit(store.states.latest, parcel_id)
+    f_alerts = _reads().submit(store.alerts.for_parcel, parcel_id)
     parcel = _owned(store, parcel_id, _tenant(x_tenant))
-    latest = store.states.latest(parcel_id)
-    history, frames, legends, baseline = [], [], {}, None
-    weather: Dict[str, Any] = {}
+    latest = f_latest.result()
+    baseline = None
     if latest is not None:
-        history = [s.model_dump(mode="json", exclude={"looks", "weather", "versions", "knowledge", "gap_fills"})
-                   for s in store.states.history(parcel_id, latest.season, latest.year)]
-        for r in store.rasters.for_parcel(parcel_id):
-            if r.observed_on is None or r.season != latest.season or r.year != latest.year:
-                continue
-            if r.product not in legends and palettes.legend(r.product) is not None:
-                legends[r.product] = palettes.legend(r.product)
-            frames.append({"raster_id": r.raster_id, "product": r.product, "observed_on": r.observed_on.isoformat(),
-                           "bounds": r.bounds or r.meta.get("preview_bounds"), "stats": r.meta.get("stats") or {},
-                           "stage": r.stage, "sensor": r.sensor, "clear_fraction": r.clear_fraction,
-                           # A cloud-filled image: its quality label and confidence for this farm.
-                           "imputed": bool(r.meta.get("imputed")), "quality": r.meta.get("quality")})
-        weather = dict(latest.weather or {})
-        if weather.get("days"):
-            weather["events"] = weather_events(weather["days"], latest.season)
         try:
             b = store.baselines.latest(village_key(parcel.lgd), latest.season, latest.year)
             baseline = b.model_dump(mode="json", include={"as_of", "parcel_count", "village_condition", "onset"}) if b else None
         except Exception:  # noqa: BLE001
             baseline = None
-    alerts = [a.model_dump(mode="json") for a in store.alerts.for_parcel(parcel_id)]
-    state = latest.model_dump(mode="json", exclude={"weather"}) if latest else None
-    # The crop's stage calendar (expected stages by date) for the timeline and chart bands.
-    from farm_monitoring.stage_schedule import safe_stage_schedule
+    return {"farm": _out(parcel),
+            "state": latest.model_dump(mode="json", exclude={"weather"}) if latest else None,
+            "alerts": [a.model_dump(mode="json") for a in f_alerts.result()],
+            "village": baseline,
+            "stage_schedule": safe_stage_schedule(parcel, latest) if latest is not None else None}
 
-    schedule = safe_stage_schedule(parcel, latest) if latest is not None else None
-    return {"farm": _out(parcel), "state": state, "history": history, "alerts": alerts, "weather": weather,
-            "frames": frames, "legends": legends, "village": baseline, "stage_schedule": schedule}
+
+@router.get("/{parcel_id}/frames")
+def parcel_frames(parcel_id: str, x_tenant: Optional[str] = Header(default=None),
+                  store=Depends(get_storage)) -> Dict[str, Any]:
+    """This season's image index and legends (the map, the date strip and the index charts)."""
+    f_latest = _reads().submit(store.states.latest, parcel_id)
+    _owned(store, parcel_id, _tenant(x_tenant))
+    latest = f_latest.result()
+    if latest is None:
+        return {"frames": [], "legends": {}}
+    frames, legends = _frames(store, parcel_id, latest.season, latest.year)
+    return {"frames": frames, "legends": legends}
+
+
+@router.get("/{parcel_id}/weather")
+def parcel_weather(parcel_id: str, x_tenant: Optional[str] = Header(default=None),
+                   store=Depends(get_storage)) -> Dict[str, Any]:
+    """This season's daily weather, the forecast and the weather events."""
+    f_latest = _reads().submit(store.states.latest, parcel_id)
+    _owned(store, parcel_id, _tenant(x_tenant))
+    latest = f_latest.result()
+    return {"weather": _weather(latest) if latest is not None else {}}
+
+
+@router.get("/{parcel_id}/dashboard")
+def parcel_dashboard(parcel_id: str, x_tenant: Optional[str] = Header(default=None),
+                     store=Depends(get_storage)) -> Dict[str, Any]:
+    """The farm page in one call (summary + images + weather + history). The console loads the
+    three parts separately so each panel shows as soon as its part arrives."""
+    out = parcel_summary(parcel_id, x_tenant, store)
+    latest = store.states.latest(parcel_id)
+    out["history"], out["frames"], out["legends"], out["weather"] = [], [], {}, {}
+    if latest is not None:
+        out["history"] = [s.model_dump(mode="json", exclude={"looks", "weather", "versions", "knowledge", "gap_fills"})
+                          for s in store.states.history(parcel_id, latest.season, latest.year)]
+        out["frames"], out["legends"] = _frames(store, parcel_id, latest.season, latest.year)
+        out["weather"] = _weather(latest)
+    return out
 
 
 def _preview_asset(parcel_id: str, raster_id: str, kind: str, x_tenant: Optional[str], store, blobs) -> bytes:

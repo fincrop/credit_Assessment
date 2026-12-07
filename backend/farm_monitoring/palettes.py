@@ -83,12 +83,12 @@ RAMPS: dict[str, dict] = {
 
 # The engine's per-pixel stress classes (1 healthy .. 4 severe, 5 establishing) on the Stress ramp.
 CLASS_PRODUCTS: dict[str, dict] = {
-    "stress_class": {"name": "Stress", "classes": [
-        (1, "#2E9B4A", "None", "Healthy crop"),
-        (2, "#F2D43D", "Mild", "Early stress, check water and nutrients"),
-        (3, "#F29A2E", "Moderate", "Yield-affecting stress likely"),
-        (4, "#D8402B", "High", "Field visit needed"),
-        (5, NO_DATA, "Establishing", "Young crop: low canopy is expected, not stress"),
+    "stress_class": {"name": "Crop stress", "classes": [
+        (1, "#1E7A34", "No stress", "Growing as expected for its age"),
+        (2, "#C9DE55", "Mild stress", "Slightly behind: check water and nutrients"),
+        (3, "#F29A2E", "Moderate stress", "Clearly behind: yield-affecting stress likely"),
+        (4, "#C62F22", "High stress", "Far behind: field visit needed"),
+        (5, "#8FB8D9", "Young crop", "Establishing: low canopy is expected, not stress"),
     ]},
     "stage": {"name": "Crop stage", "classes": [
         (1, "#7F5F35", "Pre-sowing", "Before sowing"),

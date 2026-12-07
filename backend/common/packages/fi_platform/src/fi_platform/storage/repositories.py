@@ -132,6 +132,17 @@ class StateRepository(_Repo[ParcelSeasonState]):
         found = self._many(filter_, sort=[("as_of", -1), ("created_at", -1)], limit=1)
         return found[0] if found else None
 
+    def latest_for_parcels(self, parcel_ids: list[str], fields: tuple = ()) -> dict[str, dict]:
+        """parcel_id -> its latest state as a plain dict with only ``fields`` (one query for a whole list)."""
+        if not parcel_ids:
+            return {}
+        rows = self._col.find({"parcel_id": {"$in": list(parcel_ids)}}, [("as_of", -1), ("created_at", -1)], 0,
+                              fields=tuple(dict.fromkeys(("parcel_id",) + tuple(fields))))
+        out: dict[str, dict] = {}
+        for r in rows:
+            out.setdefault(r.get("parcel_id"), r)       # newest first: the first row per parcel wins
+        return out
+
 
 class ObservationRepository(_Repo[Observation]):
     model, id_field = Observation, "observation_id"
@@ -181,6 +192,16 @@ class AlertRepository(_Repo[Alert]):
             filter_["expires"] = {"$gte": active_on.isoformat()}
         return self._many(filter_, sort=[("starts", 1), ("type", 1)])
 
+    def for_parcels(self, parcel_ids: list[str], fields: tuple = ()) -> dict[str, list[dict]]:
+        """parcel_id -> its alerts as plain dicts with only ``fields`` (one query for a whole list)."""
+        out: dict[str, list[dict]] = {pid: [] for pid in parcel_ids}
+        if not parcel_ids:
+            return out
+        for r in self._col.find({"parcel_id": {"$in": list(parcel_ids)}}, [("starts", 1), ("type", 1)], 0,
+                                fields=tuple(dict.fromkeys(("parcel_id",) + tuple(fields)))):
+            out.setdefault(r.get("parcel_id"), []).append(r)
+        return out
+
     def undelivered(self, limit: int = 100) -> list[Alert]:
         return self._many({"delivered_at": None}, sort=[("created_at", 1)], limit=limit)
 
@@ -220,6 +241,19 @@ class RasterRepository(_Repo[ParcelRaster]):
         if since is not None:
             filter_["observed_on"] = {"$gte": since.isoformat()}
         return self._many(filter_, sort=[("observed_on", 1), ("product", 1)], limit=limit)
+
+    # What a map date strip needs per image; the full record (keys, checksums, notes) stays behind.
+    INDEX_FIELDS = ("raster_id", "product", "observed_on", "season", "year", "bounds", "stage", "sensor",
+                    "clear_fraction", "meta.stats", "meta.preview_bounds", "meta.imputed", "meta.quality")
+
+    def index_for_parcel(self, parcel_id: str, season: Optional[str] = None, year: Optional[int] = None) -> list[dict]:
+        """A light listing of the parcel's images (plain dicts with INDEX_FIELDS), oldest first."""
+        filter_: dict = {"parcel_id": parcel_id}
+        if season:
+            filter_["season"] = season
+        if year is not None:
+            filter_["year"] = year
+        return self._col.find(filter_, [("observed_on", 1), ("product", 1)], 0, fields=self.INDEX_FIELDS)
 
     def latest(self, parcel_id: str, product: str) -> Optional[ParcelRaster]:
         found = self._many({"parcel_id": parcel_id, "product": product}, sort=[("observed_on", -1)], limit=1)

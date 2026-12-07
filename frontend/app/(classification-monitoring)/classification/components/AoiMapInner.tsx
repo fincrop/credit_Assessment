@@ -66,6 +66,17 @@ const ESRI_LABELS =
   'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}';
 const OSM_STREETS = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
 
+/**
+ * Resize a map only while it is still the mounted one. A delayed resize after the map
+ * was removed (3D view, page change) reads a pane that no longer exists ("_leaflet_pos").
+ */
+function resizeIfLive(map: L.Map | null, current: L.Map | null): void {
+  if (!map || map !== current) return;
+  const panes = (map as unknown as { _mapPane?: HTMLElement })._mapPane;
+  if (!panes || !map.getContainer().isConnected) return;
+  map.invalidateSize({ animate: false });
+}
+
 function isNamedCrop(crop: string): boolean {
   return !(crop in NON_CROP_COLORS);
 }
@@ -359,9 +370,10 @@ export default function AoiMapInner({
     map.on('mouseout', () => onHoverRef.current?.(null));
     redrawAoi();
     redrawResult();
-    window.setTimeout(() => map.invalidateSize({ animate: false }), 50);
+    const sizeTimer = window.setTimeout(() => resizeIfLive(map, mapRef.current), 50);
 
     return () => {
+      window.clearTimeout(sizeTimer);
       map.remove();
       mapRef.current = null;
       aoiGroupRef.current = null;
@@ -403,7 +415,7 @@ export default function AoiMapInner({
     const shell = shellRef.current;
     if (!shell) return;
     const ro = new ResizeObserver(() => {
-      mapRef.current?.invalidateSize({ animate: false });
+      resizeIfLive(mapRef.current, mapRef.current);
     });
     ro.observe(shell);
     return () => ro.disconnect();
@@ -417,7 +429,7 @@ export default function AoiMapInner({
     redrawResult();
     redrawAoi();
     const map = mapRef.current;
-    if (map) window.setTimeout(() => map.invalidateSize({ animate: false }), 50);
+    const sizeTimer = map ? window.setTimeout(() => resizeIfLive(map, mapRef.current), 50) : undefined;
     const layer = resultGeoJsonRef.current;
     if (map && fitToResult && layer && !areasRef.current.length) {
       const fb = focusBoundsRef.current;
@@ -425,6 +437,7 @@ export default function AoiMapInner({
       if (b.isValid()) map.fitBounds(b, { padding: [40, 40], maxZoom: fb ? 17 : 18 });
       map.fire('zoomend');
     }
+    return () => window.clearTimeout(sizeTimer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resultLayer, redrawResult, redrawAoi]);
 

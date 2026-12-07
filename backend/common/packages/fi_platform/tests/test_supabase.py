@@ -299,3 +299,94 @@ def test_other_errors_are_not_retried():
     with pytest.raises(psycopg.errors.SyntaxError):
         col.get("a")
     assert len(opened) == 1
+
+
+def test_storage_retries_timeouts_then_gives_up(monkeypatch):
+    import time as _time
+
+    monkeypatch.setattr(_time, "sleep", lambda s: None)
+
+    class ReadTimeout(Exception):
+        pass
+
+    class Flaky:
+        def __init__(self, failures):
+            self.failures, self.calls = failures, 0
+
+        def post(self, url, **kw):
+            self.calls += 1
+            if self.calls <= self.failures:
+                raise ReadTimeout("The read operation timed out")
+            return type("R", (), {"status_code": 200, "text": "", "json": lambda self: {}})()
+
+    ok = Flaky(failures=2)
+    store = SupabaseBlobStore("https://proj.supabase.co", "service-key", "b", session=ok)
+    assert store.put("a/b.tif", b"x") == "a/b.tif" and ok.calls == 3
+
+    down = Flaky(failures=99)
+    store = SupabaseBlobStore("https://proj.supabase.co", "service-key", "b", session=down)
+    with pytest.raises(ReadTimeout):
+        store.put("a/b.tif", b"x")
+    assert down.calls == SupabaseBlobStore.RETRIES
+
+
+def test_pool_runs_statements_side_by_side():
+    import threading
+    import time
+
+    from fi_platform.storage.postgres import ReconnectingConnection
+
+    class SlowConn:
+        closed = broken = False
+
+        def cursor(self):
+            return self
+
+        def execute(self, sql, params=()):
+            time.sleep(0.3)
+
+        def close(self):
+            self.closed = True
+
+    opened = []
+    pool = ReconnectingConnection(lambda: opened.append(SlowConn()) or opened[-1], size=3)
+    t0 = time.time()
+    threads = [threading.Thread(target=pool.run, args=("SELECT 1",)) for _ in range(3)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert time.time() - t0 < 0.8 and len(opened) == 3          # not 3 x 0.3 s in a queue
+    pool.run("SELECT 1")
+    assert len(opened) == 3                                     # idle connections are reused
+
+
+def test_keepalive_replaces_a_dead_idle_connection():
+    import time
+
+    from fi_platform.storage.postgres import ReconnectingConnection
+
+    class Conn:
+        def __init__(self):
+            self.closed = self.broken = False
+            self.fail = False
+
+        def cursor(self):
+            return self
+
+        def execute(self, sql, params=()):
+            if self.fail:
+                raise ConnectionError("dropped")
+
+        def close(self):
+            self.closed = True
+
+    opened = []
+    pool = ReconnectingConnection(lambda: opened.append(Conn()) or opened[-1], size=2)
+    pool.run("SELECT 1")
+    opened[0].fail = True                                       # the pooler dropped it while idle
+    pool.start_keepalive(0.05)
+    time.sleep(0.3)
+    assert opened[0].closed and not pool._idle                  # dropped in the background
+    pool.run("SELECT 1")
+    assert len(opened) == 2                                     # the request got a fresh one at once

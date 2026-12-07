@@ -20,9 +20,13 @@ export function titleCase(s?: string | null): string {
 }
 
 /** "boll_opening" → "Boll opening" (sentence case, for chips and headings). */
+/** Stage names that read wrongly on their own ("Fill" next to cloud-filled images). */
+export const STAGE_WORDS: Record<string, string> = { fill: 'Grain / fruit fill' };
+
 export function sentenceCase(s?: string | null): string {
   if (!s) return '—';
   const t = s.replace(/_/g, ' ').trim();
+  if (STAGE_WORDS[t.toLowerCase()]) return STAGE_WORDS[t.toLowerCase()];
   return t.charAt(0).toUpperCase() + t.slice(1);
 }
 

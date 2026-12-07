@@ -52,6 +52,10 @@ PILOT = {
     ("Maharashtra", "Potato"): None,
 }
 
+# Removed from the test set on the owner's request (6 Dec 2026): the Pune potato farm, where no crop
+# was ever seen in the imagery.
+REMOVED = {"tf:6acf2df85302dd4cce99033a"}
+
 # Test-fixture only: district for (state, city) where it is certain. Everything else
 # runs on state-level knowledge, which is what the resolver would do anyway.
 DISTRICTS = {
@@ -146,6 +150,9 @@ def plan(source: Path, as_of: date, pilot_only: bool) -> dict:
                 excluded.append({**item, "reason": f"coordinates are not in {state}"})
                 continue
             if pilot_only and (state, crop) not in PILOT:
+                continue
+            if ref in REMOVED:
+                excluded.append({**item, "reason": "removed from the test set by the owner"})
                 continue
             sow = _day(f.get("sowing_date"))
             if sow is None or sow >= as_of:

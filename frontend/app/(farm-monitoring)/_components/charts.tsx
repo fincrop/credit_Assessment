@@ -9,7 +9,8 @@ export interface Series {
   key: string;
   label: string;
   color: string;
-  points: Array<{ x: string; y: number | null }>;
+  /** ``filled``: an estimated value (a cloud-filled image), drawn as a hollow dot. */
+  points: Array<{ x: string; y: number | null; filled?: boolean }>;
   dashedFrom?: string; // ISO date from which the line is a forecast (dashed)
   dashed?: boolean; // the whole line dashed (a second encoding beside colour)
 }
@@ -115,7 +116,8 @@ function Backdrop({ bands, marks, sx, x0, x1, H }: {
 
 /** Stage name shortened to fit its band (about 6.5 px per character at 11.5 px). */
 function fitLabel(label: string, width: number): string {
-  const text = label.replace(/_/g, ' ').replace(/^\w/, (c) => c.toUpperCase());
+  const raw = label.replace(/_/g, ' ').trim();
+  const text = (raw.toLowerCase() === 'fill' ? 'Grain / fruit fill' : raw).replace(/^\w/, (c) => c.toUpperCase());
   const max = Math.floor((width - 8) / 6.6);
   return text.length <= max ? text : max >= 4 ? `${text.slice(0, max - 1)}…` : '';
 }
@@ -238,7 +240,12 @@ export function LineChart({
               {s.points.map((p) => {
                 if (p.y == null) return null;
                 const on = hover === p.x || (markers && !hover) || (!hover && p === last);
-                return on ? <circle key={p.x} cx={sx(p.x)} cy={sy(p.y)} r={hover === p.x ? 4.5 : 3.5} fill={s.color} stroke="#fff" strokeWidth={2} /> : null;
+                if (!on) return null;
+                const r = hover === p.x ? 4.5 : 3.5;
+                // A cloud-filled value: hollow dot, so estimates never look like clear passes.
+                return p.filled
+                  ? <circle key={p.x} cx={sx(p.x)} cy={sy(p.y)} r={r} fill="#fff" stroke={s.color} strokeWidth={2} strokeDasharray="2 1.5" />
+                  : <circle key={p.x} cx={sx(p.x)} cy={sy(p.y)} r={r} fill={s.color} stroke="#fff" strokeWidth={2} />;
               })}
             </g>
           );
@@ -246,6 +253,12 @@ export function LineChart({
         {hover && <line x1={sx(hover)} x2={sx(hover)} y1={PAD.t} y2={H - PAD.b} stroke="#A9B5AF" strokeWidth={1} />}
       </svg>
       <MarkLegend marks={marks} />
+      {series.some((s) => s.points.some((p) => p.filled && p.y != null)) && (
+        <p className="mt-1 flex items-center gap-1.5 text-[12.5px] text-ink-muted">
+          <svg width="12" height="12" aria-hidden><circle cx="6" cy="6" r="4" fill="#fff" stroke={series[0].color} strokeWidth="2" strokeDasharray="2 1.5" /></svg>
+          Hollow dot: a cloudy pass whose gaps were filled (estimate, not a clear observation)
+        </p>
+      )}
       {hover && (
         <Tooltip leftPct={(sx(hover) / W) * 100}>
           <p className="font-semibold text-ink">{fmtDate(hover)}</p>
@@ -257,6 +270,7 @@ export function LineChart({
                 <span className="inline-block h-2 w-2 rounded-full" style={{ background: s.color }} />
                 {s.label}: <span className="font-mono tabular text-ink">{p?.y != null ? format(p.y) : '—'}</span>
                 {s.dashedFrom && hover > s.dashedFrom ? <span className="text-ink-muted">(forecast)</span> : null}
+                {p?.filled ? <span className="text-warn">(cloud-filled estimate)</span> : null}
               </p>
             );
           })}

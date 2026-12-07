@@ -53,6 +53,12 @@ export function ConditionPanel({
   }, [frames]);
   const mean = (p: string) => Object.fromEntries((byProduct[p] ?? []).map((f) => [f.observed_on, f.stats?.mean]));
   const rows = useMemo(() => [...looks].filter((l) => l.class && l.class !== 'pre_sowing').reverse(), [looks]);
+  // Cloud-filled images have no scored look (a fill is never stress evidence); list them as their own rows
+  // so the table keeps every date the map steps through.
+  const fills = useMemo(() => {
+    const seen = new Set(rows.map((l) => l.date));
+    return (byProduct.ndvi ?? []).filter((f) => f.imputed && !seen.has(f.observed_on));
+  }, [rows, byProduct]);
   const pests = alerts.filter((a) => PEST_TYPES.includes(a.type));
   const nutrientFlags = looks.filter((l) => l.type === 'Nutrient deficiency').length;
   const stageAt = (iso: string) => bands.find((b) => iso >= b.start && iso <= b.end)?.label ?? null;
@@ -84,7 +90,7 @@ export function ConditionPanel({
           value={tab}
           onChange={setTab}
           tabs={[
-            { key: 'health', label: 'Crop health', count: rows.length },
+            { key: 'health', label: 'Crop health', count: rows.length + fills.length },
             { key: 'nutrient', label: 'Nutrients', count: nutrientFlags || undefined },
             { key: 'pest', label: 'Pest & disease', count: pests.length },
           ]}
@@ -94,12 +100,12 @@ export function ConditionPanel({
         {loading ? <SkeletonBlock lines={10} /> : tab === 'health' ? (
           showChart
             ? <LayerChart frames={byProduct[healthLayer] ?? []} product={healthLayer} legend={legends[healthLayer]} {...chartProps} />
-            : <HealthTable rows={rows} ndvi={mean('ndvi')} selected={selectedDate} sowing={sowing} stageAt={stageAt}
+            : <HealthTable rows={rows} fills={fills} ndvi={mean('ndvi')} selected={selectedDate} sowing={sowing} stageAt={stageAt}
                            onPick={(d) => onPickDate(d, healthLayer)} />
         ) : tab === 'nutrient' ? (
           showChart
             ? <LayerChart frames={byProduct.ndre ?? []} product="ndre" legend={legends.ndre} {...chartProps} />
-            : <NutrientTable rows={rows} ndre={mean('ndre')} selected={selectedDate} stageAt={stageAt}
+            : <NutrientTable rows={rows} fills={fills} ndre={mean('ndre')} selected={selectedDate} stageAt={stageAt}
                              onPick={(d) => onPickDate(d, 'ndre')} />
         ) : showChart ? (
           pests.length
@@ -141,11 +147,11 @@ function LayerChart({ frames, product, legend, bands, marks, xDomain }: {
     return Math.round(['2', '3', '4'].reduce((s, k) => s + (share[k] ?? 0), 0) * 100);
   };
   const series = isClass
-    ? [{ key: product, label: 'Field under stress (%)', color: SERIES[0], points: frames.map((f) => ({ x: f.observed_on, y: stressShare(f) })) }]
+    ? [{ key: product, label: 'Field under stress (%)', color: SERIES[0], points: frames.map((f) => ({ x: f.observed_on, y: stressShare(f), filled: !!f.imputed })) }]
     : [
-      { key: product, label: `${opt?.short ?? product} · farm average`, color: SERIES[0], points: frames.map((f) => ({ x: f.observed_on, y: f.stats?.mean ?? null })) },
-      { key: `${product}-p90`, label: 'Best 10%', color: '#7FA6E8', dashed: true, points: frames.map((f) => ({ x: f.observed_on, y: f.stats?.p90 ?? null })) },
-      { key: `${product}-p10`, label: 'Weakest 10%', color: '#D9761E', dashed: true, points: frames.map((f) => ({ x: f.observed_on, y: f.stats?.p10 ?? null })) },
+      { key: product, label: `${opt?.short ?? product} · farm average`, color: SERIES[0], points: frames.map((f) => ({ x: f.observed_on, y: f.stats?.mean ?? null, filled: !!f.imputed })) },
+      { key: `${product}-p90`, label: 'Best 10%', color: '#7FA6E8', dashed: true, points: frames.map((f) => ({ x: f.observed_on, y: f.stats?.p90 ?? null, filled: !!f.imputed })) },
+      { key: `${product}-p10`, label: 'Weakest 10%', color: '#D9761E', dashed: true, points: frames.map((f) => ({ x: f.observed_on, y: f.stats?.p10 ?? null, filled: !!f.imputed })) },
     ];
   const fmt = (v: number) => (isClass ? `${Math.round(v)}%` : fmtValue(product, v, legend).replace(/^z /, ''));
   // Room left for the SVG once the series legend (above) and the marks legend (below) are drawn.
@@ -209,11 +215,11 @@ function RiskTimeline({ alerts, xDomain, bands }: { alerts: ParcelAlert[]; xDoma
 
 /* ------------------------------------------------------------------ tables */
 
-function HealthTable({ rows, ndvi, selected, onPick, sowing, stageAt }: {
-  rows: StressLook[]; ndvi: Record<string, number | undefined>; selected: string | null; onPick: (d: string) => void;
+function HealthTable({ rows, fills, ndvi, selected, onPick, sowing, stageAt }: {
+  rows: StressLook[]; fills: Frame[]; ndvi: Record<string, number | undefined>; selected: string | null; onPick: (d: string) => void;
   sowing?: string | null; stageAt: (iso: string) => string | null;
 }) {
-  if (!rows.length) return <p className="text-[13px] text-ink-muted">No satellite passes scored yet.</p>;
+  if (!rows.length && !fills.length) return <p className="text-[13px] text-ink-muted">No satellite passes scored yet.</p>;
   const uncompared = rows.filter((r) => r.class === 'not_compared').length;
   return (
     <>
@@ -224,7 +230,11 @@ function HealthTable({ rows, ndvi, selected, onPick, sowing, stageAt }: {
         </p>
       )}
       <div className="overflow-clip rounded-[10px] border border-rule-strong">
-      <table className="w-full border-collapse text-[13.5px]">
+      <table className="w-full table-fixed border-collapse text-[13px]">
+        <colgroup>
+          <col className="w-[13%]" /><col className="w-[8%]" /><col className="w-[19%]" /><col className="w-[9%]" />
+          <col className="w-[21%]" /><col className="w-[20%]" /><col className="w-[10%]" />
+        </colgroup>
         <thead className="sticky top-0 z-[1] bg-paper-raised shadow-[inset_0_-1px_0_#C9D2CD]">
           <tr>
             <th className={`${TH} text-left`}>Date</th>
@@ -232,38 +242,50 @@ function HealthTable({ rows, ndvi, selected, onPick, sowing, stageAt }: {
             <th className={`${TH} text-left`}>Stage</th>
             <th className={`${TH} text-right`}>NDVI</th>
             <th className={`${TH} text-left`}>Condition</th>
-            <th className={`${TH} text-left`}>Likely cause</th>
-            <th className={`${TH} text-right`}>Area hit</th>
+            <th className={`${TH} text-left`}>Stress type</th>
+            <th className={`${TH} text-right`} title="Share of the field below similar fields">Area</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-rule">
-          {rows.map((l) => (
-            <tr key={l.date} onClick={() => onPick(l.date)} aria-selected={selected === l.date}
-                className={`cursor-pointer hover:bg-paper-raised ${selected === l.date ? 'bg-[#EDF7D6]' : ''}`}>
-              <td className={`${TD} whitespace-nowrap`}>{fmtDate(l.date, false)}</td>
-              <td className={`${TD} text-right font-mono tabular`}>{sowing ? daysBetween(sowing, l.date) : l.das ?? '—'}</td>
-              <td className={`${TD} whitespace-nowrap text-ink-2`}>{sentenceCase(stageAt(l.date))}</td>
-              <td className={`${TD} text-right font-mono tabular`}>{ndvi[l.date] != null ? ndvi[l.date]!.toFixed(2) : '—'}</td>
-              <td className={TD}><ClassChip cls={l.class} />{l.confirmed ? <span className="ml-1 text-ink-muted">· persisting</span> : null}</td>
-              <td className={`${TD} text-ink-2`}>{l.type || '—'}</td>
-              <td className={`${TD} text-right font-mono tabular`}>{l.stressed_fraction != null ? `${Math.round(l.stressed_fraction * 100)}%` : '—'}</td>
-            </tr>
-          ))}
+          {merge(rows, fills).map((it) => {
+            const date = it.fill ? it.fill.observed_on : it.look!.date;
+            const l = it.look;
+            const v = ndvi[date];
+            return (
+              <tr key={date} onClick={() => onPick(date)} aria-selected={selected === date}
+                  className={`cursor-pointer hover:bg-paper-raised ${selected === date ? 'bg-[#EDF7D6]' : ''}`}>
+                <td className={`${TD} whitespace-nowrap`}>{fmtDate(date, false)}</td>
+                <td className={`${TD} text-right font-mono tabular`}>{sowing ? daysBetween(sowing, date) : l?.das ?? '—'}</td>
+                <td className={`${TD} truncate text-ink-2`} title={sentenceCase(stageAt(date))}>{sentenceCase(stageAt(date))}</td>
+                <td className={`${TD} text-right font-mono tabular`} title={it.fill ? 'Estimated from the clear passes around this date' : undefined}>
+                  {v != null ? v.toFixed(2) : '—'}
+                </td>
+                <td className={TD}>
+                  {it.fill ? <CloudChip f={it.fill} /> : <><ClassChip cls={l!.class} />{l!.confirmed ? <span className="ml-1 text-ink-muted">· persisting</span> : null}</>}
+                </td>
+                <td className={`${TD} text-ink-2`} title={l?.type ? STRESS_TYPE_HELP[l.type] : undefined}>{stressType(l?.type)}</td>
+                <td className={`${TD} text-right font-mono tabular`}>{l?.stressed_fraction != null ? `${Math.round(l.stressed_fraction * 100)}%` : '—'}</td>
+              </tr>
+            );
+          })}
         </tbody>
       </table>
       </div>
-      <p className="mt-2 text-[12px] text-ink-muted">Satellites show stress, not its exact cause. Check the field before acting.</p>
+      <p className="mt-2 text-[12px] text-ink-muted">
+        Satellites show stress, not its exact cause. Check the field before acting.
+        {fills.length > 0 && ' Cloudy dates show an estimated index; stress is judged on clear passes only.'}
+      </p>
     </>
   );
 }
 
-function NutrientTable({ rows, ndre, selected, onPick, stageAt }: {
-  rows: StressLook[]; ndre: Record<string, number | undefined>; selected: string | null; onPick: (d: string) => void;
+function NutrientTable({ rows, fills, ndre, selected, onPick, stageAt }: {
+  rows: StressLook[]; fills: Frame[]; ndre: Record<string, number | undefined>; selected: string | null; onPick: (d: string) => void;
   stageAt: (iso: string) => string | null;
 }) {
   const scored = rows.filter((l) => l.z?.ndre != null && l.class !== 'establishing');
   const latest = nutrientStatus(scored[0]?.z?.ndre);
-  if (!rows.length) return <p className="text-[13px] text-ink-muted">No satellite passes scored yet.</p>;
+  if (!rows.length && !fills.length) return <p className="text-[13px] text-ink-muted">No satellite passes scored yet.</p>;
   return (
     <>
       {latest ? (
@@ -286,7 +308,23 @@ function NutrientTable({ rows, ndre, selected, onPick, stageAt }: {
           </tr>
         </thead>
         <tbody className="divide-y divide-rule">
-          {rows.map((l) => {
+          {merge(rows, fills).map((it) => {
+            if (it.fill) {
+              const d = it.fill.observed_on;
+              return (
+                <tr key={d} onClick={() => onPick(d)} aria-selected={selected === d}
+                    className={`cursor-pointer hover:bg-paper-raised ${selected === d ? 'bg-[#EDF7D6]' : ''}`}>
+                  <td className={`${TD} whitespace-nowrap`}>{fmtDate(d, false)}</td>
+                  <td className={`${TD} whitespace-nowrap text-ink-2`}>{sentenceCase(stageAt(d))}</td>
+                  <td className={`${TD} text-right font-mono tabular`} title="Estimated from the clear passes around this date">
+                    {ndre[d] != null ? ndre[d]!.toFixed(2) : '—'}
+                  </td>
+                  <td className={`${TD} text-right font-mono tabular`}>—</td>
+                  <td className={TD}><CloudChip f={it.fill} /></td>
+                </tr>
+              );
+            }
+            const l = it.look!;
             const s = l.class === 'establishing' ? null : nutrientStatus(l.z?.ndre);
             const flagged = l.type === 'Nutrient deficiency';
             return (
@@ -313,6 +351,40 @@ function NutrientTable({ rows, ndre, selected, onPick, stageAt }: {
       <p className="mt-2 text-[12px] text-ink-muted">Canopy nitrogen from the red-edge band: not a soil test and not a fertiliser rate.</p>
     </>
   );
+}
+
+/** Scored looks and cloud-filled dates in one list, newest first. */
+function merge(rows: StressLook[], fills: Frame[]): Array<{ look?: StressLook; fill?: Frame }> {
+  return [...rows.map((look) => ({ look, d: look.date })), ...fills.map((fill) => ({ fill, d: fill.observed_on }))]
+    .sort((a, b) => (a.d < b.d ? 1 : -1));
+}
+
+/** A cloudy pass whose index was filled: shown like a condition, with how clear the pass was. */
+function CloudChip({ f }: { f: Frame }) {
+  const clear = f.clear_fraction != null ? Math.round(f.clear_fraction * 100) : null;
+  return (
+    <span className="inline-flex items-center gap-1.5 text-ink-2"
+          title={f.quality ? `Index estimated from the clear passes around it (${Math.round(f.quality.confidence * 100)}% confidence)` : undefined}>
+      <span className="inline-block h-2 w-2 rounded-full bg-[#9AA6A0]" aria-hidden />
+      Cloudy{clear != null ? ` (${clear}% clear)` : ''}
+    </span>
+  );
+}
+
+/** Engine stress types in plain field words (the engine's own names stay in the data). */
+const STRESS_TYPE_NAMES: Record<string, string> = {
+  'Canopy damage (cause unconfirmed)': 'Sudden canopy loss',
+  'Sub-optimal growth': 'Slow growth',
+};
+const STRESS_TYPE_HELP: Record<string, string> = {
+  'Canopy damage (cause unconfirmed)': 'A sharp, patchy drop since the last pass: lodging, hail, grazing, pest attack or part of the field cut. Check the field.',
+  'Sub-optimal growth': 'Greening more slowly than similar fields of the same age.',
+  'Water stress': 'Canopy moisture low and the soil dry.',
+  'Nutrient deficiency': 'Chlorophyll (red-edge) low against similar fields.',
+  Waterlogging: 'Standing water or saturated soil after heavy rain.',
+};
+function stressType(t?: string | null): string {
+  return t ? STRESS_TYPE_NAMES[t] ?? t : '—';
 }
 
 function PestTable({ alerts }: { alerts: ParcelAlert[] }) {

@@ -244,8 +244,9 @@ export async function GET(req: NextRequest) {
     const { client } = await connectToDatabase();
     const db = client.db(TARGET_DB);
     const col = db.collection(COLLECTION);
+    // The list never draws plots: leave their boundaries in the database.
     const farmers = await col
-      .find(ownerFilter(jwtPayload))
+      .find(ownerFilter(jwtPayload), { projection: { 'farms.boundary': 0, 'farms.centroid': 0 } })
       .sort({ created_at: -1 })
       .limit(100)
       .toArray();
@@ -254,13 +255,17 @@ export async function GET(req: NextRequest) {
       (f) => String(f.agristack_farmer_id || f._id.toString())
     );
 
-    const infoDocs = pipelineIds.length
-      ? await db
+    // farm_info (place, names, crops) and the latest scores are independent: read them side by side,
+    // and only the fields the list shows.
+    const infoPromise = pipelineIds.length
+      ? db
           .collection(FARM_INFO_COLLECTION)
-          .find({ farmer_id: { $in: pipelineIds } })
+          .find({ farmer_id: { $in: pipelineIds } }, { projection: {
+            farmer_id: 1, name: 1, crop: 1, state: 1, district: 1, village: 1, state_lgd_code: 1, district_lgd_code: 1,
+            'farms.farm_id': 1, 'farms.farm_name': 1, 'farms.area_ha': 1, 'farms.primary_crop': 1,
+          } })
           .toArray()
-      : [];
-    const infoMap = new Map(infoDocs.map((d) => [String(d.farmer_id), d]));
+      : Promise.resolve([]);
 
     /** farmer_id → latest assessment summary */
     const latestMap = new Map<
@@ -275,8 +280,8 @@ export async function GET(req: NextRequest) {
       }
     >();
 
-    if (pipelineIds.length) {
-      const fromHistory = await db
+    const historyPromise = pipelineIds.length
+      ? db
         .collection('credit_assessments')
         .aggregate([
           { $match: { farmer_id: { $in: pipelineIds } } },
@@ -300,8 +305,12 @@ export async function GET(req: NextRequest) {
             },
           },
         ])
-        .toArray();
+        .toArray()
+      : Promise.resolve([]);
+    const [infoDocs, fromHistory] = await Promise.all([infoPromise, historyPromise]);
+    const infoMap = new Map(infoDocs.map((d) => [String(d.farmer_id), d]));
 
+    if (pipelineIds.length) {
       for (const row of fromHistory) {
         latestMap.set(String(row._id), {
           assessment_date: row.assessment_date,

@@ -20,7 +20,7 @@ export function postJson<T>(path: string, body: unknown): Promise<T> {
 }
 
 /** Bump with the backend's PREVIEW_VERSION so browsers drop previews cached from an older rendering. */
-const PREVIEW_VERSION = 2;
+const PREVIEW_VERSION = 3;
 
 export function rasterPreviewUrl(parcelId: string, rasterId: string): string {
   return `/api/farm-monitoring/parcels/${parcelId}/rasters/${rasterId}/preview.png?v=${PREVIEW_VERSION}`;

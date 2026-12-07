@@ -37,9 +37,16 @@ Field level
 
 Spatial fill
 ------------
-Each pixel's difference from the field average is taken from the last clear
-image and checked against the clear image before it; patches the two disagree
-on are shrunk to 35 %. Stressed zones are carried at 50 %. The pattern is added
+When a clear image exists on both sides of the date (a season replayed after the
+fact), each pixel's difference from the field average is interpolated in time
+between the two. A patch both images show (same sign) is real field structure,
+such as a bare or harvested strip, and keeps its full strength and its edges
+(capped at PATTERN_CAP_CONFIRMED); a patch they disagree on is shrunk to 35 %.
+
+With only the last clear image (a run about today), its pattern is checked
+against the clear image before it; patches the two disagree on are shrunk to
+35 %, and stressed zones are carried at 50 %, so a fill never spreads stress that
+no later image confirms. The pattern is added
 without changing the field average (re-centred on the farm's own pixels, which
 also corrects for the image tile against the farm outline) and capped per pixel.
 It fades from 30 days old and is not used after 45 days, or when the clear
@@ -88,6 +95,8 @@ PATTERN_SHRINK = 0.35
 PATTERN_STRESS_KEEP = 0.50
 PATTERN_STRESS_LEVEL = -0.10
 PATTERN_CAP = 0.15
+PATTERN_CAP_CONFIRMED = 0.45  # a patch seen on the clear images before and after the date
+PATTERN_AGREE_MIN = 0.03      # |difference| on both sides above this, same sign: a confirmed patch
 PATTERN_FADE_FROM = 30
 PATTERN_MAX_AGE = 45
 PATTERN_CLEAR_MIN = 0.90
@@ -118,7 +127,7 @@ class Fill:
     observed_ndvi: Optional[float]       # field mean of the clear pixels, when any
     expected_ndvi: Optional[float]       # the crop curve, scaled to the field
     das: Optional[int]
-    spatial: str                         # pattern | radar_shape | flat | clear_pixels
+    spatial: str                         # pattern_both_sides | pattern | radar_shape | flat | clear_pixels
     parts: dict = field(default_factory=dict)
     limits: list = field(default_factory=list)
 
@@ -431,7 +440,7 @@ def _fill_one(t, day, das, kind, cloud, haze, fc, idx, nd, clear_px, m_clear, ex
     if whole:
         alpha = parts.get("temporal_weight", 0.0) or 0.0
         conf = 0.25 + 0.45 * alpha + (0.1 if parts.get("radar_weight") else 0.0) \
-            + (0.1 if spatial == "pattern" else 0.0) - (0.1 if limits else 0.0)
+            + (0.1 if spatial in ("pattern", "pattern_both_sides") else 0.0) - (0.1 if limits else 0.0)
         if kind == "invalid_optical":
             conf *= 0.9
         conf = float(np.clip(conf, 0.15, 0.85))
@@ -445,34 +454,52 @@ def _fill_one(t, day, das, kind, cloud, haze, fc, idx, nd, clear_px, m_clear, ex
     return fill, images
 
 
-def _pattern(t, day, das, fc, nd, dates, share_col):
-    """Pixel anomaly from the last clear image, checked against the one before it."""
-    last = prev = None
-    for s in range(t - 1, -1, -1):
-        if share_col[s] < PATTERN_CLEAR_MIN:
-            continue
-        if last is None:
-            last = s
-        else:
-            prev = s
-            break
-    if last is None:
-        return None, None, None
-    age = (day - dates[last]).days
-    if age > PATTERN_MAX_AGE:
-        return None, None, age
-    das_last = (dates[last] - fc.sowing).days
-    if _phase(fc.curve, das, fc.stretch) != _phase(fc.curve, das_last, fc.stretch):
-        return None, None, age                                 # a different growth phase: its patches do not carry
-    a_last = nd[last][fc.pixels]
-    ok = np.isfinite(a_last)
+def _clear_anomaly(s, fc, nd):
+    a = nd[s][fc.pixels]
+    ok = np.isfinite(a)
     if ok.mean() < PATTERN_CLEAR_MIN:
+        return None
+    return np.where(ok, a - np.nanmean(a), 0.0).astype(np.float32)
+
+
+def _pattern(t, day, das, fc, nd, dates, share_col):
+    """Pixel anomaly from the clear images around the date (see the module notes)."""
+    def usable(s):
+        age = abs((day - dates[s]).days)
+        return (share_col[s] >= PATTERN_CLEAR_MIN and age <= PATTERN_MAX_AGE
+                and _phase(fc.curve, (dates[s] - fc.sowing).days, fc.stretch) == _phase(fc.curve, das, fc.stretch))
+
+    before = [s for s in range(t - 1, -1, -1) if share_col[s] >= PATTERN_CLEAR_MIN]
+    after = next((s for s in range(t + 1, len(dates)) if usable(s)), None)
+    last = before[0] if before else None
+    age = (day - dates[last]).days if last is not None else None
+
+    # ---- clear images on both sides: interpolate, keep confirmed patches whole
+    if last is not None and usable(last) and after is not None:
+        a_l, a_n = _clear_anomaly(last, fc, nd), _clear_anomaly(after, fc, nd)
+        if a_l is not None and a_n is not None:
+            w = (day - dates[last]).days / max((dates[after] - dates[last]).days, 1)
+            a = ((1 - w) * a_l + w * a_n).astype(np.float32)
+            confirmed = (np.sign(a_l) == np.sign(a_n)) & (np.abs(a_l) > PATTERN_AGREE_MIN) & (np.abs(a_n) > PATTERN_AGREE_MIN)
+            a = np.where(confirmed, np.clip(a, -PATTERN_CAP_CONFIRMED, PATTERN_CAP_CONFIRMED),
+                         np.clip(a * PATTERN_SHRINK, -PATTERN_CAP, PATTERN_CAP)).astype(np.float32)
+            return (a - a.mean()).astype(np.float32), "pattern_both_sides", age
+
+    # ---- the last clear image only (a run about today), or only the next one
+    src = last if last is not None and usable(last) else after
+    if src is None:
         return None, None, age
-    a = np.where(ok, a_last - np.nanmean(a_last), 0.0).astype(np.float32)
-    if prev is not None:
-        a_prev = nd[prev][fc.pixels]
-        a_prev = np.where(np.isfinite(a_prev), a_prev - np.nanmean(a_prev), np.nan)
-        disagree = ~np.isfinite(a_prev) | (np.sign(a_prev) != np.sign(a)) | (np.abs(a_prev - a) > 0.10)
+    age = abs((day - dates[src]).days)
+    a = _clear_anomaly(src, fc, nd)
+    if a is None:
+        return None, None, age
+    step = -1 if src < t else 1
+    check = next((s for s in range(src + step, -1 if step < 0 else len(dates), step)
+                  if share_col[s] >= PATTERN_CLEAR_MIN), None)
+    if check is not None:
+        a_c = nd[check][fc.pixels]
+        a_c = np.where(np.isfinite(a_c), a_c - np.nanmean(a_c), np.nan)
+        disagree = ~np.isfinite(a_c) | (np.sign(a_c) != np.sign(a)) | (np.abs(a_c - a) > 0.10)
         a = np.where(disagree, a * PATTERN_SHRINK, a).astype(np.float32)
     a = np.where(a < PATTERN_STRESS_LEVEL, a * PATTERN_STRESS_KEEP, a).astype(np.float32)
     a = np.clip(a, -PATTERN_CAP, PATTERN_CAP)

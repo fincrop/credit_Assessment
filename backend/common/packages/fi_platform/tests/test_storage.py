@@ -324,3 +324,13 @@ def test_esg_evidence_reruns_supersede_and_keep_history():
     assert store.esg_evidence.get(first.evidence_id).superseded is True
     assert store.esg_evidence.review(second.evidence_id, "accepted_by_team", "head@x.in", "checked on site")
     assert store.esg_evidence.get(second.evidence_id).status == "accepted_by_team"
+
+
+def test_find_can_return_only_some_fields():
+    from fi_platform.storage.collection import MemoryCollection, project
+
+    doc = {"raster_id": "r1", "product": "ndvi", "meta": {"stats": {"mean": 0.5}, "note": "long text"}, "sha256": "x"}
+    assert project(doc, ("raster_id", "meta.stats", "meta.missing")) == {"raster_id": "r1", "meta": {"stats": {"mean": 0.5}}}
+    col = MemoryCollection()
+    col.upsert("r1", doc)
+    assert col.find({"product": "ndvi"}, fields=("product", "meta.note")) == [{"product": "ndvi", "meta": {"note": "long text"}}]

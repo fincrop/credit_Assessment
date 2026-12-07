@@ -104,6 +104,28 @@ class SupabaseBlobStore:
     def _object(self, key: str) -> str:
         return f"{self.base}/object/{quote(self.bucket)}/{quote(_clean_key(key))}"
 
+    RETRIES = 4                          # attempts per request
+    RETRY_STATUS = (429, 500, 502, 503, 504)
+
+    def _send(self, method: str, url: str, **kw: Any) -> Any:
+        """One storage request, retried with backoff (1, 2, 4 s) on timeouts, dropped
+        connections, 429 and 5xx. Every write is an upsert, so a retry is safe."""
+        import time
+
+        kw.setdefault("timeout", self._timeout)
+        last: Optional[BaseException] = None
+        for attempt in range(self.RETRIES):
+            try:
+                resp = getattr(self._s, method)(url, **kw)
+                if getattr(resp, "status_code", 200) not in self.RETRY_STATUS or attempt == self.RETRIES - 1:
+                    return resp
+            except Exception as exc:  # noqa: BLE001 - requests' Timeout / ConnectionError and friends
+                if not _transient(exc) or attempt == self.RETRIES - 1:
+                    raise
+                last = exc
+            time.sleep(2 ** attempt)
+        raise BlobStoreError(f"Supabase Storage unreachable: {last}")
+
     def _check(self, resp: Any, what: str) -> Any:
         if resp.status_code >= 400:
             raise BlobStoreError(f"Supabase Storage {what} failed: HTTP {resp.status_code} {resp.text[:200]}")
@@ -111,22 +133,22 @@ class SupabaseBlobStore:
 
     def put(self, key: str, data: bytes, content_type: str = "application/octet-stream") -> str:
         headers = {**self._headers, "Content-Type": content_type, "x-upsert": "true"}
-        self._check(self._s.post(self._object(key), data=data, headers=headers, timeout=self._timeout), "upload")
+        self._check(self._send('post', self._object(key), data=data, headers=headers, timeout=self._timeout), "upload")
         return _clean_key(key)
 
     def get(self, key: str) -> bytes:
-        resp = self._check(self._s.get(self._object(key), headers=self._headers, timeout=self._timeout),
+        resp = self._check(self._send('get', self._object(key), headers=self._headers, timeout=self._timeout),
                            "download")
         return resp.content
 
     def exists(self, key: str) -> bool:
-        resp = self._s.head(self._object(key), headers=self._headers, timeout=self._timeout)
+        resp = self._send('head', self._object(key), headers=self._headers, timeout=self._timeout)
         return resp.status_code == 200
 
     def url(self, key: str, expires_in: int = 3600) -> Optional[str]:
         """A time-limited signed download URL (the bucket stays private)."""
         sign = f"{self.base}/object/sign/{quote(self.bucket)}/{quote(_clean_key(key))}"
-        resp = self._check(self._s.post(sign, json={"expiresIn": int(expires_in)}, headers=self._headers,
+        resp = self._check(self._send('post', sign, json={"expiresIn": int(expires_in)}, headers=self._headers,
                                         timeout=self._timeout), "sign")
         signed = (resp.json() or {}).get("signedURL") or (resp.json() or {}).get("signedUrl")
         if not signed:
@@ -142,7 +164,7 @@ class SupabaseBlobStore:
             folder = pending.pop()
             offset = 0
             while True:
-                resp = self._check(self._s.post(url, json={"prefix": folder + "/", "limit": 1000, "offset": offset,
+                resp = self._check(self._send('post', url, json={"prefix": folder + "/", "limit": 1000, "offset": offset,
                                                            "sortBy": {"column": "name", "order": "asc"}},
                                                 headers=self._headers, timeout=self._timeout), "list")
                 rows = resp.json() or []
@@ -161,7 +183,7 @@ class SupabaseBlobStore:
         return sorted(out, key=lambda r: r["key"])
 
     def delete(self, key: str) -> None:
-        self._check(self._s.delete(f"{self.base}/object/{quote(self.bucket)}", json={"prefixes": [_clean_key(key)]},
+        self._check(self._send('delete', f"{self.base}/object/{quote(self.bucket)}", json={"prefixes": [_clean_key(key)]},
                                    headers=self._headers, timeout=self._timeout), "delete")
 
 
@@ -178,3 +200,9 @@ def blob_store_from_env(default_dir: Optional[str | Path] = None) -> BlobStore:
     if not root:
         raise RuntimeError("No blob store: set SUPABASE_URL, SUPABASE_KEY and STORAGE_BUCKET, or FI_ARCHIVE_DIR")
     return LocalBlobStore(root)
+
+
+def _transient(exc: BaseException) -> bool:
+    """A network failure worth retrying (timeouts, resets), not a programming error."""
+    name = type(exc).__name__
+    return any(k in name for k in ("Timeout", "ConnectionError", "ChunkedEncodingError", "ProtocolError"))         or isinstance(exc, (TimeoutError, ConnectionError))

@@ -27,7 +27,25 @@ class Collection(Protocol):
     def upsert(self, id_: str, doc: dict) -> None: ...
     def insert(self, id_: str, doc: dict) -> None: ...          # raises DuplicateId
     def set_fields(self, id_: str, fields: dict) -> bool: ...
-    def find(self, filter_: dict, sort: Sort = (), limit: int = 0) -> list[dict]: ...
+    def find(self, filter_: dict, sort: Sort = (), limit: int = 0,
+             fields: Sequence[str] = ()) -> list[dict]: ...      # fields: dotted paths to return (all when empty)
+
+
+def project(doc: dict, fields: Sequence[str]) -> dict:
+    """Only the dotted ``fields`` of ``doc``, nested as in the document; missing paths are left out."""
+    if not fields:
+        return doc
+    out: dict = {}
+    for f in fields:
+        v = _lookup(doc, f)
+        if v is None:
+            continue
+        parts = f.split(".")
+        cur = out
+        for part in parts[:-1]:
+            cur = cur.setdefault(part, {})
+        cur[parts[-1]] = v
+    return out
 
 
 def _lookup(doc: dict, dotted: str) -> Any:
@@ -106,7 +124,8 @@ class MemoryCollection:
         self._docs[id_].update(copy.deepcopy(fields))
         return True
 
-    def find(self, filter_: dict, sort: Sort = (), limit: int = 0) -> list[dict]:
+    def find(self, filter_: dict, sort: Sort = (), limit: int = 0, fields: Sequence[str] = ()) -> list[dict]:
         check_filter(filter_)
         docs = sort_docs([copy.deepcopy(d) for d in self._docs.values() if matches(d, filter_)], sort)
-        return docs[:limit] if limit else docs
+        docs = docs[:limit] if limit else docs
+        return [project(d, fields) for d in docs] if fields else docs

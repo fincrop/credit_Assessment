@@ -62,7 +62,7 @@ def test_heavy_cloud_date_is_re_estimated_with_the_pattern_of_the_last_clear_ima
     dates, idx, res = _run({8: 1.0})
     fill = {f.date: f for f in res.fills["f1"]}[dates[8].isoformat()]
     truth = float(CURVE.value(np.array([(dates[8] - SOW).days]))[0])
-    assert fill.kind == "heavy" and fill.spatial == "pattern"
+    assert fill.kind == "heavy" and fill.spatial == "pattern_both_sides"
     assert abs(fill.ndvi - truth) < 0.05                        # field level from the curve and neighbours
     img = res.images[8]["ndvi"]
     west, east = img[2:10, 2:6].mean(), img[2:10, 6:10].mean()
@@ -110,3 +110,31 @@ def test_old_pattern_is_not_used():
     dates, idx, res = _run(cloudy)
     late = {f.date: f for f in res.fills["f1"]}[dates[15].isoformat()]
     assert late.spatial in ("flat", "radar_shape")
+
+
+def test_a_bare_patch_seen_before_and_after_keeps_its_depth_and_edges():
+    # A bare strip (NDVI 0.2) in the east half on every clear date; date 8 is fully cloudy.
+    dates, idx, ctx, obs, series, weights, radar = _world({8: 1.0})
+    nd = idx["ndvi"]
+    for t in range(len(dates)):
+        if t != 8:
+            nd[t][2:10, 6:10] = 0.2
+    idx = {"ndvi": nd, "ndre": nd * 0.6, "ndmi": nd * 0.4}
+    res = im.impute(dates, idx, None, [ctx], obs, series, weights, radar, [])
+    img = res.images[8]["ndvi"]
+    west, east = float(img[2:10, 2:6].mean()), float(img[2:10, 6:10].mean())
+    clear_gap = float(nd[7][2:10, 2:6].mean() - nd[7][2:10, 6:10].mean())
+    assert west - east > 0.75 * min(clear_gap, 2 * im.PATTERN_CAP_CONFIRMED)  # not flattened (green side meets the 0.95 ceiling)
+    assert np.allclose(img[2:10, 6:10], img[2, 6], atol=0.02)                  # the strip stays one flat patch
+
+
+def test_with_only_the_last_clear_image_stress_is_still_damped():
+    # Run about today: no clear image after the cloudy date.
+    dates, idx, ctx, obs, series, weights, radar = _world({20: 1.0})
+    nd = idx["ndvi"]
+    nd[19][2:10, 6:10] -= 0.3                                    # a weak patch on the last clear date only
+    res = im.impute(dates, {"ndvi": nd, "ndre": nd * 0.6, "ndmi": nd * 0.4}, None, [ctx], obs, series, weights, radar, [])
+    fill = {f.date: f for f in res.fills["f1"]}[dates[20].isoformat()]
+    img = res.images[20]["ndvi"]
+    assert fill.spatial == "pattern"
+    assert float(img[2:10, 2:6].mean() - img[2:10, 6:10].mean()) <= 2 * im.PATTERN_CAP + 1e-6

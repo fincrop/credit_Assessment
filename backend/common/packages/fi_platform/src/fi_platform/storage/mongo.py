@@ -5,9 +5,9 @@ PostGIS adapter can load them row for row.
 """
 from __future__ import annotations
 
-from typing import Any, Optional
+from typing import Any, Optional, Sequence
 
-from .collection import DuplicateId, Sort, check_filter
+from .collection import DuplicateId, Sort, check_filter, project
 
 COLLECTIONS = {
     "parcels": "parcels",
@@ -53,14 +53,14 @@ class MongoCollection:
     def set_fields(self, id_: str, fields: dict) -> bool:
         return self._col.update_one({"_id": id_}, {"$set": fields}).matched_count > 0
 
-    def find(self, filter_: dict, sort: Sort = (), limit: int = 0) -> list[dict]:
+    def find(self, filter_: dict, sort: Sort = (), limit: int = 0, fields: Sequence[str] = ()) -> list[dict]:
         check_filter(filter_)
-        cursor = self._col.find(filter_)
+        cursor = self._col.find(filter_, {f: 1 for f in fields}) if fields else self._col.find(filter_)
         if sort:
             cursor = cursor.sort(list(sort))
         if limit:
             cursor = cursor.limit(limit)
-        return list(cursor)
+        return [project(d, fields) for d in cursor] if fields else list(cursor)
 
 
 def ensure_indexes(db: Any) -> None:

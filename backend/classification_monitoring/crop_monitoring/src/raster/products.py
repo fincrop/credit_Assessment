@@ -52,6 +52,8 @@ STAGE_CLASSES = {
     4: ("reproductive", "#0072B2"), 5: ("maturity", "#E69F00"), 6: ("harvested", "#CC79A7"),
 }
 CLASS_INDEX = {v[0]: k for k, v in STRESS_CLASSES.items()}
+# In a stress-class map: a field pixel in the edge ring the score leaves out (not cloud, not scored).
+EDGE_NOT_SCORED = -1.0
 
 
 def _hex(h: str) -> tuple[int, int, int]:

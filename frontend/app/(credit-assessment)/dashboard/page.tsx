@@ -181,6 +181,12 @@ function DashboardPageContent() {
     if (qFarmerId && !qJobId) {
       void (async () => {
         setHistoryLoading(true);
+        // The farm record and the stored assessment are independent: ask for both at once.
+        const latestPromise = wantAssess
+          ? null
+          : fetch(`/api/assessments/latest?farmer_id=${encodeURIComponent(qFarmerId)}`, { credentials: 'include' })
+              .then((r) => readJsonBody<{ assessment?: AssessmentPayload }>(r))
+              .catch(() => null);
         const loaded = await loadFarmInfo(qFarmerId);
 
         if (wantAssess) {
@@ -194,12 +200,8 @@ function DashboardPageContent() {
         }
 
         try {
-          const res = await fetch(
-            `/api/assessments/latest?farmer_id=${encodeURIComponent(qFarmerId)}`,
-            { credentials: 'include' }
-          );
-          const histParsed = await readJsonBody<{ assessment?: AssessmentPayload }>(res);
-          if (histParsed.isJson && histParsed.ok && histParsed.data?.assessment) {
+          const histParsed = await latestPromise;
+          if (histParsed && histParsed.isJson && histParsed.ok && histParsed.data?.assessment) {
             const payload = histParsed.data.assessment;
             setData(payload);
             lastGoodDataRef.current = payload;

@@ -22,7 +22,7 @@ from __future__ import annotations
 import json
 import logging
 import threading
-from typing import Any, Callable, Optional
+from typing import Any, Callable, Optional, Sequence
 
 from .collection import OPERATORS, DuplicateId, Sort, check_filter
 
@@ -182,25 +182,122 @@ def _disconnects() -> tuple[type[BaseException], ...]:
 
 log = logging.getLogger(__name__)
 
+POOL_SIZE = 4          # connections per process: parallel requests do not queue on one
+KEEPALIVE_S = 45.0     # idle connections are pinged this often, so Supabase does not drop them
+
 
 class ReconnectingConnection:
-    """One shared connection that reopens itself when the server has closed it.
+    """A small pool of self-healing connections (``size``), shared by the process.
 
-    Supabase (and its pooler) close idle connections; a long-running API process
-    otherwise keeps a dead handle and every request fails with "the connection is
-    closed". ``cursor()`` reopens a closed or broken connection first, and
-    ``reconnect()`` drops the handle so the next ``cursor()`` opens a fresh one.
+    * Several requests run their statements side by side instead of queueing on one
+      connection (the farm page loads its parts in parallel).
+    * Supabase (and its pooler) close idle connections. A statement sent on such a socket
+      hangs until the network gives up (seconds), so a closed or broken connection is
+      reopened before use, a statement that hits a dropped one is retried once on a fresh
+      connection, and ``start_keepalive`` pings idle connections in the background so the
+      first request after a quiet spell does not wait.
+
+    ``cursor()`` and ``reconnect()`` keep the single-connection behaviour for callers that
+    hold a cursor themselves (schema set-up).
     """
 
-    def __init__(self, open_: Callable[[], Any]) -> None:
+    def __init__(self, open_: Callable[[], Any], size: int = 1) -> None:
         self._open = open_
-        self._conn: Any = None
+        self._size = max(1, int(size))
+        self._idle: list[list] = []                  # [connection, last_used]
+        self._count = 0
+        self._cond = threading.Condition()
+        self._conn: Any = None                       # cursor() / reconnect() compatibility
         self._lock = threading.Lock()
+        self._gone = _disconnects()
 
+    # ---- pool
+    @staticmethod
+    def _dead(c: Any) -> bool:
+        return c is None or getattr(c, "closed", False) or getattr(c, "broken", False)
+
+    def _checkout(self) -> Any:
+        with self._cond:
+            while True:
+                while self._idle:
+                    c, _ = self._idle.pop()
+                    if not self._dead(c):
+                        return c
+                    log.info("Postgres connection was closed; reconnecting")
+                    self._count -= 1
+                if self._count < self._size:
+                    self._count += 1
+                    break
+                self._cond.wait(timeout=30)
+        try:
+            return self._open()
+        except Exception:
+            with self._cond:
+                self._count -= 1
+                self._cond.notify()
+            raise
+
+    def _checkin(self, c: Any, broken: bool = False) -> None:
+        import time
+
+        with self._cond:
+            if broken or self._dead(c):
+                self._count -= 1
+                try:
+                    c.close()
+                except Exception:  # noqa: BLE001 - it is already dead
+                    pass
+            else:
+                self._idle.append([c, time.monotonic()])
+            self._cond.notify()
+
+    def run(self, sql: str, params: list | tuple = ()) -> Any:
+        """Execute on a pooled connection; the returned cursor holds its (client-side) result."""
+        for attempt in (0, 1):
+            c = self._checkout()
+            try:
+                cur = c.cursor()
+                cur.execute(sql, params)
+            except self._gone:
+                # A dropped connection: retry once on a fresh one (statements are autocommit and
+                # idempotent upserts / reads, so one retry is safe). Other errors pass through.
+                self._checkin(c, broken=True)
+                if attempt:
+                    raise
+                continue
+            except Exception:
+                self._checkin(c)
+                raise
+            self._checkin(c)
+            return cur
+        raise RuntimeError("unreachable")  # pragma: no cover
+
+    def start_keepalive(self, every_s: float = 45.0) -> None:
+        """Ping connections idle longer than ``every_s`` from a background thread."""
+        import time
+
+        def loop() -> None:
+            while True:
+                time.sleep(every_s)
+                with self._cond:
+                    now = time.monotonic()
+                    stale = [e for e in self._idle if now - e[1] >= every_s]
+                    for e in stale:
+                        self._idle.remove(e)
+                for c, _ in stale:
+                    try:
+                        c.cursor().execute("SELECT 1")
+                        self._checkin(c)
+                    except Exception:  # noqa: BLE001 - drop it; the next request opens a fresh one
+                        self._checkin(c, broken=True)
+
+        threading.Thread(target=loop, name="postgres-keepalive", daemon=True).start()
+
+    # ---- single connection (schema set-up, older callers)
     def _live(self) -> Any:
         with self._lock:
             c = self._conn
-            if c is None or getattr(c, "closed", False) or getattr(c, "broken", False):
+            if self._dead(c):
                 if c is not None:
                     log.info("Postgres connection was closed; reconnecting")
                 self._conn = self._open()
@@ -220,6 +317,14 @@ class ReconnectingConnection:
 
     def close(self) -> None:
         self.reconnect()
+        with self._cond:
+            idle, self._idle = self._idle, []
+            self._count -= len(idle)
+        for c, _ in idle:
+            try:
+                c.close()
+            except Exception:  # noqa: BLE001
+                pass
 
 
 def _load(value: Any) -> dict:
@@ -236,6 +341,9 @@ class PostgresCollection:
         self._gone = _disconnects()
 
     def _exec(self, sql: str, params: list | tuple = ()) -> Any:
+        run = getattr(self._conn, "run", None)
+        if run is not None:                          # the pooled, self-healing connection
+            return run(sql, params)
         try:
             cur = self._conn.cursor()
             cur.execute(sql, params)
@@ -274,13 +382,35 @@ class PostgresCollection:
                          [_j(fields), id_])
         return (cur.rowcount or 0) > 0
 
-    def find(self, filter_: dict, sort: Sort = (), limit: int = 0) -> list[dict]:
+    def find(self, filter_: dict, sort: Sort = (), limit: int = 0, fields: Sequence[str] = ()) -> list[dict]:
         where, params = compile_filter(filter_)
         order, sparams = compile_sort(sort)
-        sql = f"SELECT doc FROM {self._table} WHERE {where}{order}"
+        if fields:
+            # Only the asked paths leave the database (an index listing, not every full document).
+            cols = ", ".join("doc #> %s::text[]" for _ in fields)
+            sql = f"SELECT {cols} FROM {self._table} WHERE {where}{order}"
+            fparams: list = ["{" + f.replace(".", ",") + "}" for f in fields]
+        else:
+            sql = f"SELECT doc FROM {self._table} WHERE {where}{order}"
+            fparams = []
         if limit:
             sql += f" LIMIT {int(limit)}"
-        return [_load(r[0]) for r in self._exec(sql, params + sparams).fetchall()]
+        rows = self._exec(sql, fparams + params + sparams).fetchall()
+        if not fields:
+            return [_load(r[0]) for r in rows]
+        out = []
+        for r in rows:
+            doc: dict = {}
+            for f, v in zip(fields, r):
+                if v is None:
+                    continue
+                parts = f.split(".")
+                cur = doc
+                for part in parts[:-1]:
+                    cur = cur.setdefault(part, {})
+                cur[parts[-1]] = json.loads(v) if isinstance(v, bytes) else v   # psycopg decodes jsonb
+            out.append(doc)
+        return out
 
 
 def ensure_schema(conn: Any) -> None:
@@ -293,8 +423,13 @@ def connect(dsn: str) -> ReconnectingConnection:
     """A self-healing psycopg 3 connection in autocommit mode (Supabase: the pooled or direct DATABASE_URL)."""
     import psycopg
 
-    conn = ReconnectingConnection(lambda: psycopg.connect(dsn, autocommit=True, prepare_threshold=None))
-    conn.cursor()  # open now, so a bad DATABASE_URL fails at start-up, not on the first request
+    # A socket the network dropped mid-statement fails within seconds (then retried once on a fresh
+    # connection) instead of hanging; tcp_user_timeout applies on Linux (the deployed image).
+    opts = dict(autocommit=True, prepare_threshold=None, connect_timeout=10,
+                keepalives=1, keepalives_idle=20, keepalives_interval=5, keepalives_count=3, tcp_user_timeout=10000)
+    conn = ReconnectingConnection(lambda: psycopg.connect(dsn, **opts), size=POOL_SIZE)
+    conn.run("SELECT 1")  # open now, so a bad DATABASE_URL fails at start-up, not on the first request
+    conn.start_keepalive(KEEPALIVE_S)
     return conn
 
 

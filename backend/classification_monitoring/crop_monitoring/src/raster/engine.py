@@ -838,8 +838,10 @@ def _impute(req, inputs, masks, ids, s2_idx, recs, curve_by_id, curves_lib, od, 
         crop = rec.get("crop")
         h = rec.get("harvest") or {}
         end = date.fromisoformat(h["date"]) if h.get("observed") and h.get("date") else req.as_of
+        # No crop cycle in the imagery: a curve-based fill would invent a canopy, so none.
+        cycle = rec.get("phenology_status") == "ok"
         ctxs.append(im.FieldContext(field_id=fid, j=j, pixels=masks[fid].full,
-                                    curve=curves_lib.get(crop) if crop else None,
+                                    curve=curves_lib.get(crop) if crop and cycle else None,
                                     sowing=c.sowing if c is not None else None,
                                     stretch=float(c.stretch) if c is not None else 1.0, end=end))
     s1 = inputs.s1
@@ -898,6 +900,10 @@ def _write_products(req, inputs, masks, lab, ids, s2_idx, s2_share, recs, curve_
                 if look.get("class") == "establishing":
                     c_px = np.where(np.isfinite(zz), 5, np.nan).astype(np.float32)
                 cls[pix] = c_px[pix]
+                # The edge ring the score leaves out (mixed with the neighbours): marked, not scored,
+                # so a map can draw it with the field's class and keep NaN for cloud only.
+                edge = masks[fid].full & ~pix & np.isfinite(s2_idx["ndvi"][t]) & ~np.isfinite(cls)
+                cls[edge] = pr.EDGE_NOT_SCORED
             if np.isfinite(z).any():
                 idx.add("anomaly", z, grid, when=d, sensor="Sentinel-2", clear_fraction=clear,
                         note="NDVI z-score vs same-crop fields at the same days after sowing")

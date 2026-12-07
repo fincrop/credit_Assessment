@@ -248,7 +248,42 @@ def test_value_grid_and_template_classes(tmp_path):
     assert palettes.classify("ndvi", 0.1)["label"] == "Bare / harvested"
     assert palettes.classify("anomaly", -1.2)["label"] == "Mild"          # engine: mild is -1.5 <= z < -1
     assert palettes.classify("anomaly", -1.7)["label"] == "Moderate"
-    assert palettes.legend("stress_class")["classes"][0]["color"] == "#2E9B4A"
+    stress = palettes.legend("stress_class")["classes"]
+    assert stress[0]["label"] == "No stress"
+    assert all(c["color"] != palettes.NO_DATA for c in stress)            # a young crop never looks like cloud
+
+
+def test_stress_map_draws_the_edge_ring_with_the_field_class_and_keeps_cloud_missing(tmp_path):
+    import rasterio
+    from rasterio.transform import from_origin
+    from rasterio.warp import transform as warp_xy
+
+    from farm_monitoring.preview import value_grid
+    from farm_monitoring.tests.test_state_updater import LAT0, LON0
+
+    # The farm covers columns/rows 10..17 of a 0.0001 deg grid. Ring = -1 (edge, not scored),
+    # inside = 1 (no stress), a 2x2 cloud (NaN) in the middle.
+    arr = np.full((40, 40), np.nan, np.float32)
+    arr[10:18, 10:18] = -1
+    arr[11:17, 11:17] = 1
+    arr[13:15, 13:15] = np.nan
+    cog = tmp_path / "s.tif"
+    with rasterio.open(cog, "w", driver="GTiff", height=40, width=40, count=1, dtype="float32", crs="EPSG:4326",
+                       transform=from_origin(LON0 - 0.001, LAT0 + 0.001, 0.0001, 0.0001), nodata=np.nan) as dst:
+        dst.write(arr[None])
+    grid = value_grid(cog.read_bytes(), "stress_class", PARCEL)
+    left, bottom, right, top = grid["bounds_3857"]
+    w, h, vals = grid["width"], grid["height"], grid["values"]
+
+    def at(lon, lat):
+        (x,), (y,) = warp_xy("EPSG:4326", "EPSG:3857", [lon], [lat])
+        c = int((x - left) / (right - left) * w)
+        r = int((top - y) / (top - bottom) * h)
+        return vals[r * w + c]
+
+    assert at(LON0 + 0.00005, LAT0 - 0.0004) == 1          # edge ring: drawn with the field's class
+    assert at(LON0 + 0.0004, LAT0 - 0.0004) is None        # cloud in the middle stays missing (grey)
+    assert -1 not in vals
 
 
 def test_registration_keeps_harvest_and_sowing_type():
@@ -333,6 +368,23 @@ def test_dashboard_is_one_call_without_pixels(farm_world):
     assert out["weather"]["events"] == []
     assert [f["observed_on"] for f in out["frames"]] == ["2026-07-30", "2026-08-14"]
     assert "looks" not in out["history"][0] and out["alerts"]
+
+
+def test_the_page_can_load_in_three_parts_that_match_the_one_call(farm_world):
+    store, blobs, farm, tmp = farm_world
+    update_parcels(store, [farm], as_of=date(2026, 8, 15), blobs=blobs, out_root=tmp / "runs",
+                   engine_run=_detail_engine([]))
+    whole = fm_api.parcel_dashboard(farm.parcel_id, x_tenant="t1", store=store)
+    summary = fm_api.parcel_summary(farm.parcel_id, x_tenant="t1", store=store)
+    frames = fm_api.parcel_frames(farm.parcel_id, x_tenant="t1", store=store)
+    weather = fm_api.parcel_weather(farm.parcel_id, x_tenant="t1", store=store)
+    assert summary["state"] == whole["state"] and summary["alerts"] == whole["alerts"]
+    assert "frames" not in summary and "weather" not in summary
+    assert frames["frames"] == whole["frames"] and frames["legends"] == whole["legends"]
+    assert weather["weather"] == whole["weather"]
+    # The image index carries only what the date strip needs.
+    assert set(frames["frames"][0]) == {"raster_id", "product", "observed_on", "bounds", "stats", "stage", "sensor",
+                                        "clear_fraction", "imputed", "quality"}
 
 
 def test_preview_is_rendered_at_archive_and_served_from_it(farm_world):

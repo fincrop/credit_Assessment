@@ -41,7 +41,10 @@ export default function FarmDashboardPage() {
 
   const [farm, setFarm] = useState<ParcelView | null>(null);
   const [dash, setDash] = useState<FarmDashboard | null>(null);
-  const [dashLoading, setDashLoading] = useState(true);
+  // The page loads in three parts side by side; each panel shows as soon as its part arrives.
+  const [dashLoading, setDashLoading] = useState(true);        // summary: farm, state, alerts, stages
+  const [framesLoading, setFramesLoading] = useState(true);    // image index: map, date strip, index charts
+  const [weatherLoading, setWeatherLoading] = useState(true);
   const [run, setRun] = useState<RunStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [product, setProduct] = useState('ndvi');
@@ -52,16 +55,24 @@ export default function FarmDashboardPage() {
   }, [loading, user, router, parcelId]);
 
   const loadDashboard = useCallback(async () => {
-    try {
-      const d = await fmApi<FarmDashboard>(`parcels/${parcelId}/dashboard`);
-      setDash(d);
-      setFarm(d.farm);
-      setError(null);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not load the monitoring results');
-    } finally {
-      setDashLoading(false);
-    }
+    const empty: FarmDashboard = { farm: null as unknown as FarmDashboard['farm'], state: null, history: [], alerts: [],
+      weather: {} as FarmDashboard['weather'], frames: [], legends: {}, stage_schedule: null, village: null };
+    const merge = (part: Partial<FarmDashboard>) => setDash((d) => ({ ...(d ?? empty), ...part }));
+    const fail = (e: unknown, what: string) => setError(e instanceof Error ? e.message : `Could not load the ${what}`);
+    await Promise.all([
+      fmApi<Pick<FarmDashboard, 'farm' | 'state' | 'alerts' | 'village' | 'stage_schedule'>>(`parcels/${parcelId}/summary`)
+        .then((d) => { merge(d); setFarm(d.farm); setError(null); })
+        .catch((e) => fail(e, 'monitoring results'))
+        .finally(() => setDashLoading(false)),
+      fmApi<Pick<FarmDashboard, 'frames' | 'legends'>>(`parcels/${parcelId}/frames`)
+        .then(merge)
+        .catch((e) => fail(e, 'satellite images'))
+        .finally(() => setFramesLoading(false)),
+      fmApi<Pick<FarmDashboard, 'weather'>>(`parcels/${parcelId}/weather`)
+        .then(merge)
+        .catch((e) => fail(e, 'weather'))
+        .finally(() => setWeatherLoading(false)),
+    ]);
   }, [parcelId]);
 
   // The farm record is small and comes first; the season data fills in when it arrives.
@@ -197,12 +208,12 @@ export default function FarmDashboardPage() {
         <div className="grid gap-4 xl:grid-cols-2">
           <div className="min-w-0">
             <FarmMapPanel farm={farm} frames={frames} legends={dash?.legends ?? {}} looks={looks} product={product}
-                          onProduct={setProduct} date={date} onDate={setDate} loading={dashLoading}
+                          onProduct={setProduct} date={date} onDate={setDate} loading={framesLoading}
                           bands={bands} marks={marks} seasonEnd={seasonEnd} />
           </div>
           <div className="relative min-w-0">
             <div className="h-[720px] xl:absolute xl:inset-0 xl:h-auto">
-              <ConditionPanel looks={looks} frames={frames} alerts={alerts} loading={dashLoading} selectedDate={date}
+              <ConditionPanel looks={looks} frames={frames} alerts={alerts} loading={dashLoading || framesLoading} selectedDate={date}
                               sowing={farm?.declared_sowing} legends={dash?.legends ?? {}} bands={bands} marks={marks}
                               xDomain={xDomain} product={product}
                               onPickDate={(d, p) => { setDate(d); if (p) setProduct(p); }} />
@@ -210,7 +221,7 @@ export default function FarmDashboardPage() {
           </div>
         </div>
 
-        <WeatherPanel weather={dash?.weather ?? null} alerts={alerts} loading={dashLoading}
+        <WeatherPanel weather={dash?.weather ?? null} alerts={alerts} loading={weatherLoading}
                       xDomain={xDomain} bands={bands} marks={marks} />
       </div>
     </div>

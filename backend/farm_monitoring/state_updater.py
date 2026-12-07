@@ -57,6 +57,7 @@ PRE_SOWING_DAYS = 30
 HARVEST_GRACE_DAYS = 15
 SHARED_RUN_DAYS = 10
 NO_CROP_SEEN_DAS = 45
+ARCHIVE_WORKERS = 8              # parallel image uploads per farm (network-bound)
 SOWING_CHECK_DAYS = 14          # canopy this far from the declared date: the declared sowing is corrected           # a sown field crop shows a canopy rise well within this many days            # parcels of one village whose cycles end this close share an engine run
 CLASS_PRODUCTS = ("stress_class", "stage")
 
@@ -400,6 +401,13 @@ def crop_clock_start(p: Parcel) -> Optional[date]:
 def raster_stats(data: bytes, product: str) -> dict:
     """Mean (continuous products) or class shares (class products) of the parcel's pixels,
     and the clip's lat/lon bounds [[south, west], [north, east]]."""
+    from farm_monitoring.preview import RASTER_LOCK
+
+    with RASTER_LOCK:
+        return _raster_stats(data, product)
+
+
+def _raster_stats(data: bytes, product: str) -> dict:
     import numpy as np
     from rasterio.io import MemoryFile
     from rasterio.warp import transform_bounds
@@ -425,6 +433,13 @@ def raster_stats(data: bytes, product: str) -> dict:
 
 def clip_to_parcel(cog: Path, geometry: dict) -> Optional[bytes]:
     """The product raster cut to the parcel (pixels outside it are nodata), as GeoTIFF bytes."""
+    from farm_monitoring.preview import RASTER_LOCK
+
+    with RASTER_LOCK:
+        return _clip_to_parcel(cog, geometry)
+
+
+def _clip_to_parcel(cog: Path, geometry: dict) -> Optional[bytes]:
     import rasterio
     from rasterio.io import MemoryFile
     from rasterio.mask import mask
@@ -570,12 +585,13 @@ def store_alerts(store: Storage, parcel_id: str, candidates: list[Alert], slack_
     return new
 
 
-def _stage_on(rec: dict, day: Optional[date], schedule: Optional[list] = None) -> Optional[str]:
+def _stage_on(rec: dict, day: Optional[date], schedule: Optional[list] = None,
+              fallback: Optional[str] = None) -> Optional[str]:
     """The crop's stage on the scene date ``day``, from the parcel's stage calendar
     (harvested from the declared or seen harvest on); the record's stage without one."""
     from farm_monitoring.stage_schedule import stage_on
 
-    return stage_on(schedule, day) or rec.get("stage")
+    return stage_on(schedule, day) or fallback or rec.get("stage")
 
 
 # ------------------------------------------------------------------ the updater
@@ -695,17 +711,17 @@ def update_parcels(store: Storage, parcels: Iterable[Parcel], *, as_of: date, se
             from farm_monitoring.stage_schedule import safe_stage_schedule
 
             schedule = safe_stage_schedule(p, state)
-            for item in products:
+            def _archive_one(item, p=p, rec=rec, state=state, schedule=schedule) -> int:
                 cog = out_dir / item["cog"] if item.get("cog") else None
                 if cog is None or not cog.is_file():
-                    continue
+                    return 0
                 try:
                     data = clip_to_parcel(cog, p.geometry)
                 except Exception as exc:  # noqa: BLE001
                     logger.warning("clip failed for %s %s: %s", p.parcel_id, item.get("cog"), exc)
-                    continue
+                    return 0
                 if not data:
-                    continue
+                    return 0
                 day = _day(item.get("date"))
                 product = str(item.get("product") or "other")
                 try:
@@ -714,18 +730,27 @@ def update_parcels(store: Storage, parcels: Iterable[Parcel], *, as_of: date, se
                     logger.warning("raster stats failed for %s %s: %s", p.parcel_id, item.get("cog"), exc)
                     stats = {}
                 if stats.get("valid_pixels") == 0:
-                    continue                   # cloud over the whole parcel on this date: nothing to show
+                    return 0                   # cloud over the whole parcel on this date: nothing to show
                 archive_raster(store, blobs, p, product, data, observed_on=day,
                                season=g_season, year=g_year, sensor=item.get("sensor"),
                                clear_fraction=item.get("clear_fraction"), crop=p.declared_crop or rec.get("crop"),
                                bounds=stats.pop("bounds", None),
-                               stage=_stage_on(rec, day, schedule), source_run=run_id,
+                               stage=_stage_on(rec, day, schedule, state.stage), source_run=run_id,
                                meta={"note": item.get("note") or "", "as_of": g_as_of.isoformat(),
                                      "legend": item.get("legend"), "stats": stats,
                                      **({"imputed": True, "quality": (item.get("quality") or {}).get(p.parcel_id)}
                                         if item.get("imputed") and (item.get("quality") or {}).get(p.parcel_id)
                                         else {})})
-                archived += 1
+                return 1
+
+            # Each image is three uploads and a row; they wait on the network, so send several at once.
+            if ARCHIVE_WORKERS > 1 and len(products) > 1:
+                from concurrent.futures import ThreadPoolExecutor
+
+                with ThreadPoolExecutor(ARCHIVE_WORKERS) as pool:
+                    archived = sum(pool.map(_archive_one, products))
+            else:
+                archived = sum(_archive_one(item) for item in products)
             candidates = (alerts_from_risk(p.parcel_id, risk_by_field.get(p.parcel_id) or [])
                           + weather_alerts_from_forecast(p.parcel_id, document.get("forecast"), g_season, state.stage))
             new_alerts = store_alerts(store, p.parcel_id, candidates)

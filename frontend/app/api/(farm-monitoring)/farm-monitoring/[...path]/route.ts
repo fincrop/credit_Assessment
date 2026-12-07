@@ -12,6 +12,7 @@ import { farmScopeHeaders } from '../../../../lib/ownerScope';
  *   parcels/<id>/state | timeseries         GET parcel state (WP7)
  *   parcels/<id>/alerts                     GET risk windows (WP8)
  *   parcels/<id>/dashboard                  GET the farm page in one call (no pixels)
+ *   parcels/<id>/summary|frames|weather     GET the same page in three parts, loaded side by side
  *   villages/baseline?state=&district=&village=  GET village baseline (WP6)
  *   parcels/<id>/rasters                    GET archived GeoTIFFs per timestamp
  *   parcels/<id>/rasters/<raster_id>/file   GET the GeoTIFF
@@ -33,7 +34,7 @@ const RULES: Array<{ re: RegExp; methods: string[]; upstream: (m: RegExpMatchArr
     upstream: (m) => `/v1/parcels/${m[1]}/${m[2]}`,
   },
   {
-    re: new RegExp(`^parcels/(${ID})/(rasters|state|timeseries|alerts|dashboard)$`),
+    re: new RegExp(`^parcels/(${ID})/(rasters|state|timeseries|alerts|dashboard|summary|frames|weather)$`),
     methods: ['GET'],
     upstream: (m) => `/v1/parcels/${m[1]}/${m[2]}`,
   },
