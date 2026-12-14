@@ -2,7 +2,7 @@
 
     common                     /health/live, /health, /
     credit_assessment          /v1/jobs/assess, /v1/assess, /v1/report, /v1/jobs/health
-    classification_monitoring  /v1/jobs/classify, /v1/jobs/monitor, /v1/monitor
+    classification_monitoring  /v1/jobs/classify, /v1/jobs/monitor
     farm_monitoring            /v1/parcels...
 
 Run locally from backend/:

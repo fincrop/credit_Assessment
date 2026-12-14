@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useMemo } from 'react';
 import type { ReportPayload } from '../../_lib/types/report';
-import { formatGateMultiplier, formatScoreOne, subIndexLabel, triStateLabel } from '../../_lib/formatRisk';
+import { cviMethodLabel, formatGateMultiplier, formatScoreOne, subIndexLabel, subIndexSource, triStateLabel } from '../../_lib/formatRisk';
 import {
   kbsBandForScore,
   KBS_BANDS,
@@ -496,6 +496,7 @@ export function ReportDossier({
                 <div className="flex items-baseline justify-between gap-3">
                   <div>
                     <p className="text-[14px] font-semibold text-ink">{subIndexLabel(s.key)}</p>
+                    {subIndexSource(s.key) && <p className="text-[11.5px] text-ink-2 mt-0.5">{subIndexSource(s.key)}</p>}
                     <p className="text-[10px] uppercase tracking-[0.12em] text-ink-muted mt-0.5">
                       {s.weight != null ? `${Math.round(s.weight)}% weight` : ''}
                       {s.is_weakest ? ' · weakest' : ''}
@@ -602,6 +603,10 @@ export function ReportDossier({
             <div className="flex justify-between gap-2">
               <dt className="text-ink-muted">Model</dt>
               <dd className="font-mono">{report.methodology?.index_version || '—'}</dd>
+            </div>
+            <div className="flex justify-between gap-2">
+              <dt className="text-ink-muted">Vigour</dt>
+              <dd className="text-right">{cviMethodLabel(report.methodology?.vigour_cvi_version)}</dd>
             </div>
             <div className="flex justify-between gap-2">
               <dt className="text-ink-muted">Optical</dt>

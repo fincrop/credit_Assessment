@@ -134,6 +134,7 @@ export default function AgristackPage() {
       if (!raw) return;
       const parsed = JSON.parse(raw) as { farmer_ids?: string[]; message?: string };
       if (Array.isArray(parsed?.farmer_ids) && parsed.farmer_ids.length > 0) {
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- reads browser storage after hydration; reading it while rendering would not match the server render
         setSavedFarmerIds(parsed.farmer_ids);
         setIngestStatus({
           loading: false,
@@ -167,6 +168,7 @@ export default function AgristackPage() {
         );
         prevEndpoint.current = activeEndpoint;
       }
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- fills the editable request from the endpoint template and the session credentials in browser storage
       setHeaders(JSON.stringify(config.headers, null, 2));
       const body = structuredClone(config.body) as Record<string, unknown>;
       const header = body?.header as Record<string, unknown> | undefined;
@@ -272,7 +274,7 @@ export default function AgristackPage() {
       if ((activeEndpoint === 'seek' || activeEndpoint === 'farmer-land-id') && ids.length > 0) {
         const results = [];
         for (const id of ids) {
-          let parsedBody = JSON.parse(requestBody);
+          const parsedBody = JSON.parse(requestBody);
           if (parsedBody.header) {
             parsedBody.header.message_id = crypto.randomUUID();
             parsedBody.header.receiver_id = crypto.randomUUID();

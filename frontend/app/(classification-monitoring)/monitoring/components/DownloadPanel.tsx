@@ -72,7 +72,7 @@ function toCsv(result: MonitoringResult): string {
   const intervals = [
     '',
     '# Intervals',
-    'zone_id,date,kind,stage,tau,cover,water,biomass_kg_ha,uncertainty,stress,stressed_fraction,nitrogen_score,nitrogen_band',
+    'zone_id,date,kind,stage,stress,stress_class,stressed_fraction,confirmed',
     ...(result.zones || []).flatMap((z) =>
       (z.intervals || []).map((item) =>
         [
@@ -80,15 +80,10 @@ function toCsv(result: MonitoringResult): string {
           item.date,
           item.kind,
           item.stage,
-          item.tau,
-          item.cover,
-          item.water,
-          item.biomass_kg_ha,
-          item.uncertainty,
           item.stress?.type,
+          item.stress?.class,
           item.stress?.stressed_fraction,
-          item.nitrogen?.score,
-          item.nitrogen?.band,
+          item.stress?.confirmed,
         ].map(csvCell).join(',')
       )
     ),

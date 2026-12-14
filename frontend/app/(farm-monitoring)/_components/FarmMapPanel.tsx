@@ -10,7 +10,7 @@ import { LOOK_STYLE, daysBetween, farmName, sentenceCase } from './ui';
 
 export const INDEX_OPTIONS: Array<{ key: string; label: string; short: string; help: string }> = [
   { key: 'ndvi', label: 'Crop vigour (NDVI)', short: 'Crop vigour', help: 'Canopy greenness and biomass (NDVI)' },
-  { key: 'ndre', label: 'Chlorophyll and nitrogen (NDRE)', short: 'Chlorophyll', help: 'Chlorophyll and nitrogen status (NDRE); most useful mid to late season' },
+  { key: 'ndre', label: 'Chlorophyll (NDRE)', short: 'Chlorophyll', help: 'Red-edge chlorophyll (NDRE) compared across the field; most useful mid to late season. Not a nitrogen test' },
   { key: 'ndmi', label: 'Canopy moisture (NDMI)', short: 'Moisture', help: 'Moisture in the canopy and soil surface (NDMI): brown is dry, blue is wet' },
   { key: 'ndwi', label: 'Surface water (NDWI)', short: 'Surface water', help: 'Surface water (NDWI): flooding, waterlogging and irrigation events' },
   { key: 'anomaly', label: 'Growth vs expected (anomaly)', short: 'Growth vs expected', help: 'NDVI against the expected crop growth at the same crop age (z-score)' },
@@ -93,7 +93,7 @@ function shortDate(iso: string, year = true): string {
  * whole page (map, charts and pass log follow it).
  */
 export function FarmMapPanel({
-  farm, frames, legends, looks, product, onProduct, date, onDate, loading, bands, marks, seasonEnd,
+  farm, frames, legends, looks, product, onProduct, date, onDate, loading, bands, seasonEnd,
 }: {
   farm: ParcelView | null;
   frames: Frame[];
@@ -109,9 +109,9 @@ export function FarmMapPanel({
   seasonEnd?: string | null;
 }) {
   const [opacity, setOpacity] = useState(1);
-  const [shownUrl, setShownUrl] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [grid, setGrid] = useState<ValueGrid | null>(null);
+  // The last image and value grid that finished loading; they stay on screen until the next is ready.
+  const [readyUrl, setReadyUrl] = useState<string | null>(null);
+  const [lastGrid, setGrid] = useState<ValueGrid | null>(null);
   const [hover, setHover] = useState<MapHover | null>(null);
   const [view, setView] = useState<'map' | '3d'>('map');
 
@@ -139,18 +139,15 @@ export function FarmMapPanel({
 
   // A frame is shown once its PNG is cached, so stepping never flashes an empty map;
   // neighbouring dates and the hover grid load in the background.
+  const shownUrl = url && farm && frame ? readyUrl : null;
+  const grid = url && farm && frame ? lastGrid : null;
+  const busy = Boolean(url && farm && frame) && readyUrl !== url;
   useEffect(() => {
-    if (!url || !farm || !frame) {
-      setShownUrl(null);
-      setGrid(null);
-      return;
-    }
+    if (!url || !farm || !frame) return;
     let live = true;
-    setBusy(!loaded.has(url));
     void preload(url).then(() => {
       if (!live) return;
-      setShownUrl(url);
-      setBusy(false);
+      setReadyUrl(url);
       for (const n of [at - 1, at + 1, at + 2]) {
         if (list[n]) void preload(rasterPreviewUrl(farm.parcel_id, list[n].raster_id));
       }
@@ -371,7 +368,7 @@ function StepButton({ side, target, onClick }: { side: 'left' | 'right'; target:
  * The big label on the left is the date everything on the page shows.
  */
 function DateStrip({
-  frames, current, onPick, stageOf, das, look, view, onView, seasonEnd,
+  frames, current, onPick, stageOf, das, view, onView, seasonEnd,
 }: {
   frames: Frame[];
   current: Frame | null;
@@ -384,7 +381,6 @@ function DateStrip({
   seasonEnd?: string | null;
 }) {
   const rowRef = useRef<HTMLDivElement>(null);
-  const at = current ? frames.indexOf(current) : -1;
 
   // Keep the chosen date in view without scrolling the page.
   useLayoutEffect(() => {

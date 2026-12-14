@@ -191,7 +191,7 @@ export function normalizeAgriStackLands(
     (landData[0]?.state_lgd_code as string) ||
     null;
 
-  let includedIds = new Set<string>();
+  const includedIds = new Set<string>();
   let stats: Record<string, unknown> | undefined;
   if (!includeAll && landData.length > 1) {
     const clustered = buildClusteredFarmFields(landData);

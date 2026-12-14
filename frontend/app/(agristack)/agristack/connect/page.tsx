@@ -26,6 +26,7 @@ function ConnectContent() {
       router.replace(nextPath);
       return;
     }
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the AgriStack session lives in browser storage; reading it while rendering would not match the server render
     setChecking(false);
   }, [router, nextPath]);
 

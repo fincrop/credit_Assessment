@@ -23,7 +23,6 @@ try {
 
 declare global {
   // Persist across Next.js hot reloads in development
-  // eslint-disable-next-line no-var
   var __agriMongo: {
     client: MongoClient | null;
     db: Db | null;

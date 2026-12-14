@@ -157,6 +157,11 @@ class Stages(_Block):
     tau_peak: Optional[float] = None
     optical_sos_lag_days: Optional[int] = None             # sowing -> optical start of season
     radar_lag_days: Optional[int] = None                   # sowing -> radar emergence
+    # Stage clock (S6). "das" (default): stages follow das_bands / bands. "gdd": stages follow
+    # growing degree days since sowing ((Tmax + Tmin) / 2 - base_temp_c, floored at 0) through
+    # gdd_bands (lo_gdd, hi_gdd, name). Only switch a crop to "gdd" with cited bands.
+    clock: Optional[Literal["das", "gdd"]] = None
+    gdd_bands: Optional[tuple[StageBand, ...]] = None
 
     @field_validator("bands", "das_bands")
     @classmethod
@@ -214,8 +219,9 @@ class Harvest(_Block):
 
 
 class Physiology(_Block):
-    rue: Optional[float] = None
-    harvest_index: Optional[float] = None
+    rue: Optional[float] = None                            # g dry matter per MJ intercepted PAR
+    harvest_index: Optional[float] = None                  # harvested product / above-ground dry matter
+    harvest_product: Optional[str] = None                  # what the index refers to (lint, pods, grain)
     cover_max: Optional[float] = None
     residue_cover: Optional[float] = None
     rainfed_kharif: Optional[bool] = None
@@ -229,6 +235,7 @@ class Grouping(_Block):
 class YieldPrior(_Block):
     default_t_ha: Optional[float] = None                   # order-of-magnitude fallback only
     district_table: Optional[str] = None                   # e.g. evaluation/reference/district_yields.csv
+    reproductive_das: Optional[tuple[int, int]] = None     # DAS span whose canopy most decides yield
 
 
 class DayCondition(BaseModel):
@@ -259,7 +266,9 @@ class RiskRule(_Block):
     """
 
     id: str = Field(min_length=1)
-    kind: Literal["pest_risk_window", "disease_risk_window"]
+    # Pest / disease: weather favours the agent. Heat / cold: weather at a sensitive stage
+    # (S5). All are risk windows, never detections or observed damage.
+    kind: Literal["pest_risk_window", "disease_risk_window", "heat_stress_window", "cold_stress_window"]
     agent: str = Field(min_length=1)                       # what is favoured, e.g. "whitefly"
     stages: Optional[tuple[str, ...]] = None               # stage names from the crop's bands
     das: Optional[tuple[int, int]] = None                  # or a days-after-sowing span

@@ -13,6 +13,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useAuth } from '../../../components/providers/AuthProvider';
+import { KnowledgeBadge } from '../../../components/knowledge/KnowledgeBadge';
+import { VillageConditionChip } from '../../../components/village/VillageNormalChart';
+import { DroughtSummary } from '../../../components/village/DroughtPanel';
 import { formatHa } from '../../../(classification-monitoring)/classification/types';
 import { stageBands, type ChartMark } from '../../_components/charts';
 import { ConditionPanel } from '../../_components/ConditionPanel';
@@ -22,7 +25,14 @@ import {
   farmName, fmtDate, latestScored, nutrientStatus, sentenceCase, todayIso,
 } from '../../_components/ui';
 import { WeatherPanel } from '../../_components/WeatherPanel';
+import { AlertLog } from '../../_components/AlertLog';
+import { SignalsTable } from '../../_components/SignalsTable';
+import { BoundaryCard } from '../../_components/BoundaryCard';
+import { BoundaryStatusChip } from '../../../components/boundary/BoundaryReview';
+import { SowingEvidence } from '../../../components/sowing/SowingEvidence';
+import { radiationUseLine, yieldTitle } from '../../../components/yield/YieldEstimators';
 import { fmApi, patchJson, postJson } from '../../_lib/api';
+import { villageHref } from '../../_lib/village';
 import {
   PIXEL_CLASS_LABELS,
   SOWING_DATE_LABELS,
@@ -173,6 +183,10 @@ export default function FarmDashboardPage() {
             {state && <HealthPill health={health?.class} villageContext={villageOnly} />}
             {farm && farm.status !== 'active' && <StatusBadge status={farm.status} />}
             {farm?.pixel_class && <Pill tone="neutral">{PIXEL_CLASS_LABELS[farm.pixel_class]}</Pill>}
+            {state?.knowledge && <KnowledgeBadge knowledge={state.knowledge} crop={farm?.declared_crop ?? state.crop_declared} />}
+            {state?.boundary?.status && state.boundary.status !== 'consistent' && (
+              <BoundaryStatusChip status={state.boundary.status} stage={state.boundary.review_stage} />
+            )}
             {state && <span className="text-[13px] text-ink-muted">Updated {fmtDate(state.as_of)}</span>}
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -222,7 +236,16 @@ export default function FarmDashboardPage() {
         </div>
 
         <WeatherPanel weather={dash?.weather ?? null} alerts={alerts} loading={weatherLoading}
-                      xDomain={xDomain} bands={bands} marks={marks} />
+                      xDomain={xDomain} bands={bands} marks={marks} bucket={state?.knowledge?.water_balance ?? null}
+                      water={state?.water ?? null} />
+
+        {/* Boundary check and alert log side by side on wide screens; stacked below xl. */}
+        <div className={`grid gap-4 ${farm && state ? 'xl:grid-cols-2' : ''}`}>
+          {farm && <div className="min-w-0 [&>*]:h-full"><BoundaryCard parcelId={parcelId} drawn={farm.geometry}
+                               onChanged={() => { void fmApi<ParcelView>(`parcels/${parcelId}`).then(setFarm); }} /></div>}
+          {state && <div className="min-w-0 [&>*]:h-full"><AlertLog alerts={alerts} /></div>}
+        </div>
+        {state && <SignalsTable parcelId={parcelId} />}
       </div>
     </div>
   );
@@ -260,6 +283,8 @@ function FarmSummary({ farm, dash, loading, villageOnly, onFarmer }: {
 
   // Stage
   const model = state?.sowing_model?.used ? state.sowing_model : null;
+  // The farmer's date checked against the canopy (backend state_updater.declared_sowing_check).
+  const check = state?.sowing_model?.declared_check ?? null;
   const start = model?.date ?? farm?.declared_sowing ?? null;
   const end = state?.harvest_end ?? farm?.declared_harvest ?? null;
   const progress = state && start && end
@@ -286,10 +311,20 @@ function FarmSummary({ farm, dash, loading, villageOnly, onFarmer }: {
   const open = pests.filter((a) => a.starts <= t && a.expires >= t);
   const soon = pests.filter((a) => a.starts > t);
   const weatherFc = (dash?.alerts ?? []).filter((a) => ['heavy_rain', 'heat', 'dry_spell'].includes(a.type) && a.evidence?.forecast);
+  // Heat / cold at a sensitive stage (S5): weather risk windows from the crop's rules.
+  const stressWins = (dash?.alerts ?? []).filter((a) => a.type === 'heat_stress_window' || a.type === 'cold_stress_window');
+  const stressOpen = stressWins.filter((a) => a.starts <= t && a.expires >= t);
+  const clock = state?.phenology_clock;
 
   const y = state?.yield_estimate;
   const calibrated = y?.yield_t_ha != null;
+  const ru = y?.radiation_use?.basis === 'radiation_use' && y.radiation_use.yield_t_ha != null ? y.radiation_use : null;
   const hasYield = !!y && (y.yield_index != null || calibrated);
+  // S7: the published value is the median of both lines when both are calibrated (combined);
+  // otherwise the anchored value or index. The attainable (radiation-use) line is shown beside it.
+  const yieldValue = !hasYield ? '—'
+    : y!.combined ? `${y!.combined.yield_t_ha} t/ha`
+      : calibrated ? `${y!.yield_t_ha} t/ha` : `${Math.round(y!.yield_index! * 100)}%`;
 
   return (
     <section aria-label="Farm summary"
@@ -305,8 +340,49 @@ function FarmSummary({ farm, dash, loading, villageOnly, onFarmer }: {
           <dt className="text-ink-muted">Place</dt>
           <dd className="truncate font-medium text-ink" title={place}>{place || '—'}</dd>
           <dt className="text-ink-muted">{farm?.sowing_type ? SOWING_DATE_LABELS[farm.sowing_type] : 'Sown'}</dt>
-          <dd className="font-medium text-ink">{fmtDate(farm?.declared_sowing)}</dd>
+          <dd className="font-medium text-ink">
+            {fmtDate(farm?.declared_sowing)}
+            {check && <span className="ml-1 font-normal text-ink-muted">(declared)</span>}
+          </dd>
+          {check && (
+            <>
+              <dt className="text-ink-muted">Canopy says</dt>
+              <dd className={`font-medium ${check.status === 'corrected' ? 'text-warn' : 'text-ok'}`}
+                  title={check.note ?? undefined}>
+                {fmtDate(check.observed)}
+                {' · '}
+                {check.status === 'corrected'
+                  ? `${(check.days ?? 0) > 0 ? '+' : ''}${check.days ?? daysBetween(check.declared, check.observed)} d, date corrected`
+                  : 'matches the declared date'}
+              </dd>
+            </>
+          )}
+          {state?.sowing_model?.evidence && (
+            <>
+              <dt className="text-ink-muted">Satellite</dt>
+              <dd><SowingEvidence evidence={state.sowing_model.evidence} label="Sowing cues" /></dd>
+            </>
+          )}
+          {farm?.lgd?.village && (
+            <>
+              <dt className="text-ink-muted">Village season</dt>
+              <dd className="flex min-w-0 flex-wrap items-center gap-1.5">
+                {dash?.village ? <VillageConditionChip status={dash.village.village_condition?.status} />
+                  : <span className="text-ink-muted">{loading ? '…' : 'Not built yet'}</span>}
+                <Link href={villageHref(farm.lgd)} className="text-[12.5px] font-medium text-accent hover:underline">Village view →</Link>
+              </dd>
+              {dash?.village?.drought && (
+                <>
+                  <dt className="text-ink-muted">Village drought</dt>
+                  <dd><DroughtSummary drought={dash.village.drought} /></dd>
+                </>
+              )}
+            </>
+          )}
         </dl>
+        {check?.status === 'corrected' && check.note && (
+          <p className="rounded-md bg-warn-bg px-2.5 py-1.5 text-[12px] text-warn">{check.note} Stage and harvest use the canopy date.</p>
+        )}
       </div>
 
       {loading ? <SkeletonBlock lines={3} /> : !state ? (
@@ -322,6 +398,9 @@ function FarmSummary({ farm, dash, loading, villageOnly, onFarmer }: {
                     <>Canopy start {fmtDate(model.date, false)}
                       {model.shift_days ? <span className="text-accent-gold"> {model.shift_days > 0 ? '+' : ''}{model.shift_days} d</span> : null}</>
                   ) : null,
+                  clock?.gdd_since_sowing != null
+                    ? `${clock.gdd_since_sowing.toLocaleString('en-IN')} °C·d since sowing (base ${clock.base_temp_c} °C)${clock.clock === 'gdd' ? ' · stage clock' : ''}`
+                    : null,
                 ]}>
             {progress != null && (
               <div className="my-0.5 h-1.5 rounded-full bg-rule-soft" role="progressbar" aria-label="Season progress"
@@ -346,25 +425,28 @@ function FarmSummary({ farm, dash, loading, villageOnly, onFarmer }: {
                     ndmi?.stats.mean != null ? `NDMI ${ndmi.stats.mean.toFixed(2)}` : null].filter(Boolean).join(' · ') || null,
                   villageOnly ? 'Too small for a field score'
                     : scored.length ? `${stressed.length}/${scored.length} passes stressed · ${against}` : null,
-                  nutrient ? `Nitrogen: ${nutrient.label.toLowerCase()}` : null,
+                  nutrient ? `Chlorophyll: ${nutrient.label.toLowerCase()}` : null,
                 ]} />
           <Tile label="Risk windows" value={open.length ? `${open.length} open` : 'None open'} tone={open.length ? 'bad' : 'ok'}
                 title="Weather and crop stage that favour a pest or disease; not detections"
                 lines={[
                   `${soon.length} coming up · ${pests.length} this season`,
+                  stressWins.length
+                    ? `${stressOpen.length ? `${stressOpen.length} heat/cold open · ` : ''}${stressWins.length} heat/cold window${stressWins.length === 1 ? '' : 's'}`
+                    : null,
                   weatherFc.length
                     ? `${weatherFc.length} weather alert${weatherFc.length === 1 ? '' : 's'} in forecast`
                     : 'No weather alert in forecast',
                 ]} />
-          <Tile label={calibrated ? 'Yield estimate' : 'Yield index'}
-                value={!hasYield ? '—' : calibrated ? `${y!.yield_t_ha} t/ha` : `${Math.round(y!.yield_index! * 100)}%`}
-                title={hasYield && !calibrated
-                  ? "Relative to the crop's expected curve at this field's own timing; becomes a peer index once more same-crop farms are monitored"
-                  : undefined}
+          <Tile label={y?.combined || calibrated ? 'Yield estimate' : 'Yield index'}
+                value={yieldValue}
+                title={hasYield || ru ? yieldTitle(y) : undefined}
                 lines={[
-                  !hasYield ? 'Not available yet'
-                    : calibrated ? (y!.yield_p10 != null ? `Range ${y!.yield_p10}–${y!.yield_p90} t/ha` : null)
-                      : 'of expected curve · not calibrated',
+                  !hasYield ? (ru ? 'No index yet' : 'Not available yet')
+                    : y!.combined ? `Range ${y!.combined.yield_p10}–${y!.combined.yield_p90} t/ha · 2 estimators`
+                      : calibrated ? (y!.yield_p10 != null ? `Range ${y!.yield_p10}–${y!.yield_p90} t/ha` : null)
+                        : 'of expected curve · not calibrated',
+                  !y?.combined ? radiationUseLine(y) : null,
                 ]} />
         </div>
       )}

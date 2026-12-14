@@ -83,10 +83,12 @@ class UpdateReport:
     cache_files_uploaded: int = 0
     baselines: list[str] = field(default_factory=list)
     seconds: float = 0.0
+    webhooks: dict = field(default_factory=dict)       # WP8: alert.created delivery counts per status
 
     def to_dict(self) -> dict:
         return {"run_id": self.run_id, "as_of": self.as_of.isoformat(), "season": self.season, "year": self.year,
                 "cache_files_uploaded": self.cache_files_uploaded, "baselines": self.baselines,
+                "webhooks": self.webhooks,
                 "seconds": round(self.seconds, 1),
                 "parcels": [vars(p) for p in self.parcels]}
 
@@ -143,6 +145,8 @@ def state_from_record(p: Parcel, rec: dict, *, season: str, year: int, as_of: da
     # describe it (edge pixels dominate), so no parcel stress, look classes or yield index.
     small = p.pixel_class == "village_context"
     sowing_model = dict(rec.get("sowing_model") or {})
+    if rec.get("sowing_evidence"):                  # S9: cues, satellite-only estimate, radar looks per track
+        sowing_model["evidence"] = rec["sowing_evidence"]
     clock = crop_clock_start(p)
     if clock and p.declared_sowing and clock != p.declared_sowing:
         sowing_model["transplanted_on"] = p.declared_sowing.isoformat()
@@ -193,10 +197,102 @@ def state_from_record(p: Parcel, rec: dict, *, season: str, year: int, as_of: da
                         {"basis": "village_context",
                          "note": "Plot too small for a parcel estimate; see the village baseline."} if small else
                         {k: v for k, v in (rec.get("yield") or {}).items()
-                         if k in ("basis", "yield_index", "yield_t_ha", "yield_p10", "yield_p90", "label", "note")}),
+                         if k in ("basis", "yield_index", "yield_t_ha", "yield_p10", "yield_p90", "label", "note",
+                                  "index_p10", "index_p90", "observed_window_share",
+                                  "radiation_use", "combined")}),
         versions=dict(document.get("models") or {}),
         knowledge=dict(document.get("knowledge") or {}),
+        phenology_clock=phenology_clock(rec.get("crop") or p.declared_crop, sowing_dates[1], as_of, document),
+        water=water_adequacy(sowing_dates[1], as_of, document),
     )
+
+
+def store_boundary_check(store: Storage, p: Parcel, result: Optional[dict], *, run_id: str, as_of: date,
+                         season: str, year: int):
+    """Store this run's boundary check (S18) and decide its review stage.
+
+    Not consistent, and the previous check of the same boundary version said the same: ``suggested``
+    (two runs agree; it enters the review queue). First time: ``provisional``. A finding a person
+    already rejected for this boundary version is not queued again. Never changes the boundary."""
+    from fi_platform.storage import BoundaryCheck
+
+    if not result or not result.get("status"):
+        return None
+    status = result["status"]
+    stage = "none"
+    if status in ("mixed_sowing", "foreign_area", "extends_beyond", "displaced", "mismatch"):
+        history = [c for c in store.boundary_checks.for_subject(p.parcel_id)
+                   if c.boundary_version == p.boundary_version and c.run_id != run_id]
+        rejected = any(c.decision == "rejected" and c.status == status for c in history)
+        prev = next((c for c in history if c.as_of <= as_of), None)
+        if rejected:
+            stage = "none"
+        elif prev is not None and prev.status == status:
+            stage = "suggested"
+        else:
+            stage = "provisional"
+    keep = ("reason", "shares", "effective_pixels", "inside_pixels", "extension_pixels", "shift_m", "zones",
+            "suggested_geometry", "groups", "pixel_class")
+    return store.boundary_checks.put(BoundaryCheck(
+        tenant=p.tenant, parcel_id=p.parcel_id, subject_kind="parcel", subject_id=p.parcel_id, run_id=run_id,
+        as_of=as_of, season=season, year=year, status=status, review_stage=stage,
+        boundary_version=p.boundary_version, method_version=result.get("method_version") or "",
+        **{k: result.get(k) for k in keep if result.get(k) is not None}))
+
+
+def water_adequacy(sowing: Optional[date], as_of: date, document: dict) -> dict:
+    """Season water adequacy from the run's village water balance (S14).
+
+    WRSI = 100 x sum(actual ET) / sum(crop water demand) since sowing; MAI = the same over the
+    last 28 days. Village bucket (one Kc for the village), so a village-level signal at this
+    parcel's timing, not a measurement of the field. Also says where the soil capacity came from."""
+    wb = (document.get("knowledge") or {}).get("water_balance") or {}
+    out = {"awc_mm": wb.get("awc_mm"), "kc": wb.get("kc"), "awc_scope": wb.get("scope"),
+           "awc_source": wb.get("source"), "wrsi_pct": None, "mai_4w_pct": None}
+    days = ((document.get("weather") or {}).get("days")) or []
+    if sowing is None or not days or not any("aet" in d for d in days):
+        return out
+
+    def ratio(lo: date) -> Optional[float]:
+        aet = dem = 0.0
+        for d in days:
+            day = _day(d.get("date"))
+            if day and lo <= day <= as_of and d.get("aet") is not None and d.get("demand") is not None:
+                aet += float(d["aet"])
+                dem += float(d["demand"])
+        return round(100.0 * aet / dem, 1) if dem > 0 else None
+
+    out["wrsi_pct"] = ratio(sowing)
+    out["mai_4w_pct"] = ratio(max(sowing, as_of - timedelta(days=27)))
+    return out
+
+
+def phenology_clock(crop: Optional[str], sowing: Optional[date], as_of: date, document: dict) -> dict:
+    """Growing degree days since sowing from the run's village weather (S6).
+
+    Base temperature and stage clock come from the crop's pack (run knowledge). GDD uses
+    (Tmax + Tmin) / 2 - base, floored at 0, on observed days only; None when the crop has
+    no base temperature, there is no sowing date, or more than 10 % of the days lack temperature."""
+    k = ((document.get("knowledge") or {}).get("crops") or {}).get(crop or "") or {}
+    base, clock = k.get("base_temp_c"), k.get("stage_clock") or "das"
+    out = {"clock": clock, "base_temp_c": base, "gdd_since_sowing": None, "sowing": sowing.isoformat() if sowing else None}
+    if base is None or sowing is None or as_of < sowing:
+        return out
+    temps = {}
+    for d in ((document.get("weather") or {}).get("days") or []):
+        day, tx, tn = _day(d.get("date")), d.get("tmax"), d.get("tmin")
+        if day and tx is not None and tn is not None:
+            temps[day] = (float(tx) + float(tn)) / 2.0
+    n, total, missing = (as_of - sowing).days + 1, 0.0, 0
+    for i in range(n):
+        t = temps.get(sowing + timedelta(days=i))
+        if t is None:
+            missing += 1
+        else:
+            total += max(0.0, t - float(base))
+    if missing <= 0.10 * n:
+        out["gdd_since_sowing"] = round(total)
+    return out
 
 
 def _look(lk: dict) -> dict:
@@ -473,16 +569,21 @@ def _quantiles(days: list[date]) -> dict:
     return {"p10": pick(0.1), "p50": pick(0.5), "p90": pick(0.9)}
 
 
-def cohort_summary(records: list[dict]) -> dict:
-    """Per crop: how many monitored parcels, their sowing spread, stages, stress and record status."""
+def cohort_summary(records: list[dict], sowing_used: Optional[dict] = None) -> dict:
+    """Per crop: how many monitored parcels, their sowing spread, stages, stress and record status.
+
+    ``sowing_used`` maps field id -> the sowing date the parcel state uses (the canopy-corrected
+    date where the declared one was corrected, D-1); the engine record's date is the fallback."""
     from collections import Counter
 
+    sowing_used = sowing_used or {}
     by_crop: dict[str, list[dict]] = {}
     for r in records:
         by_crop.setdefault(str(r.get("crop") or "unknown"), []).append(r)
     out = {}
     for crop, rows in sorted(by_crop.items()):
-        sow = [d for d in (_day((r.get("sowing") or {}).get("date")) for r in rows) if d]
+        sow = [d for d in (sowing_used.get(str(r.get("field_id"))) or _day((r.get("sowing") or {}).get("date"))
+                           for r in rows) if d]
         out[crop] = {
             "n": len(rows),
             "sowing": _quantiles(sow),
@@ -493,12 +594,16 @@ def cohort_summary(records: list[dict]) -> dict:
     return out
 
 
+RISK_WINDOW_KINDS = ("pest_risk_window", "disease_risk_window", "heat_stress_window", "cold_stress_window")
+
+
 def alerts_from_risk(parcel_id: str, windows: list[dict]) -> list[Alert]:
-    """The engine's pest / disease risk windows as typed alerts. Risk windows, never detections."""
+    """The engine's risk windows as typed alerts: pest / disease, and stage-aware heat / cold (S5).
+    Risk windows, never detections or observed damage."""
     out = []
     for w in windows:
         kind = w.get("kind")
-        if kind not in ("pest_risk_window", "disease_risk_window"):
+        if kind not in RISK_WINDOW_KINDS:
             continue
         starts, expires = _day(w.get("start")), _day(w.get("expires"))
         if not starts or not expires:
@@ -557,7 +662,8 @@ def weather_alerts_from_forecast(parcel_id: str, forecast: Optional[dict], seaso
     return out
 
 
-def store_alerts(store: Storage, parcel_id: str, candidates: list[Alert], slack_days: int = 3) -> int:
+def store_alerts(store: Storage, parcel_id: str, candidates: list[Alert], slack_days: int = 3,
+                 created: Optional[list] = None) -> int:
     """Add new windows; a window of the same rule overlapping a stored one updates it instead.
 
     Each run re-estimates sowing, so the same pest window comes back a few days
@@ -575,6 +681,8 @@ def store_alerts(store: Storage, parcel_id: str, candidates: list[Alert], slack_
         if match is None:                 # matched only against earlier runs' alerts: two spells
             if store.alerts.add(cand):     # in one run stay two windows
                 new += 1
+                if created is not None:
+                    created.append(cand.alert_id)
             continue
         if (match.starts, match.expires, match.severity) != (cand.starts, cand.expires, cand.severity):
             updated = match.model_copy(update={
@@ -615,6 +723,8 @@ def update_parcels(store: Storage, parcels: Iterable[Parcel], *, as_of: date, se
     blobs = blobs if blobs is not None else default_blob_store()
     report = UpdateReport(run_id=run_id, as_of=as_of, season=season, year=year)
     t0 = time.time()
+    created_by_tenant: dict[str, list[str]] = {}       # new alert ids, for alert.created webhooks
+    parcels = list(parcels)
 
     # One engine run per place, season and as-of date: a parcel is monitored in the
     # season of its own sowing, up to its own harvest.
@@ -688,6 +798,10 @@ def update_parcels(store: Storage, parcels: Iterable[Parcel], *, as_of: date, se
             lineage={"run_id": run_id, "village": place.get("village"), "knowledge_zone_source": zone_source,
                      "sowing_types": {p.parcel_id: p.sowing_type for p in members if p.sowing_type}},
             zone_id=zone_id, location=location, forecast_days=g_forecast,
+            # P5: village soil water capacity from the soil map, and the village drought panel
+            # (both cached per village; the quick path skips the extra Earth Engine pulls).
+            soil_map=village_normal, drought_panel=village_normal,
+            boundary_check=village_normal,       # S18: pixel-level boundary check (no extra Earth Engine pull)
         )
         started = time.time()
         try:
@@ -699,14 +813,29 @@ def update_parcels(store: Storage, parcels: Iterable[Parcel], *, as_of: date, se
         records = {str(r.get("field_id")): r for r in document.get("records") or []}
         products = ((document.get("rasters") or {}).get("products")) or []
         risk_by_field = ((document.get("risk") or {}).get("by_field")) or {}
+        sowing_used: dict[str, date] = {}            # D-1: the cohort spread uses each parcel's state sowing
+        member_rows: list[dict] = []                 # D-2: per-parcel cohort rows, scoped at read time
 
         for p in members:
             rec = records.get(p.parcel_id)
             if rec is None:
                 report.parcels.append(ParcelOutcome(p.parcel_id, skipped="no record from the engine"))
                 continue
-            state = store.states.put(state_from_record(p, rec, season=g_season, year=g_year, as_of=g_as_of,
-                                                       run_id=run_id, document=document))
+            check = store_boundary_check(store, p, rec.get("boundary_check"), run_id=run_id, as_of=g_as_of,
+                                         season=g_season, year=g_year)
+            st = state_from_record(p, rec, season=g_season, year=g_year, as_of=g_as_of, run_id=run_id,
+                                   document=document)
+            if check is not None:
+                st = st.model_copy(update={"boundary": {"check_id": check.check_id, "status": check.status,
+                                                        "review_stage": check.review_stage,
+                                                        "effective_pixels": check.effective_pixels,
+                                                        "inside_pixels": check.inside_pixels,
+                                                        "boundary_version": check.boundary_version}})
+            state = store.states.put(st)
+            if state.sowing_p50:
+                sowing_used[p.parcel_id] = state.sowing_p50
+            from farm_monitoring.baseline_scope import member_row
+            member_rows.append(member_row(p, state, rec, risk_by_field.get(p.parcel_id)))
             archived = 0
             from farm_monitoring.stage_schedule import safe_stage_schedule
 
@@ -753,7 +882,16 @@ def update_parcels(store: Storage, parcels: Iterable[Parcel], *, as_of: date, se
                 archived = sum(_archive_one(item) for item in products)
             candidates = (alerts_from_risk(p.parcel_id, risk_by_field.get(p.parcel_id) or [])
                           + weather_alerts_from_forecast(p.parcel_id, document.get("forecast"), g_season, state.stage))
-            new_alerts = store_alerts(store, p.parcel_id, candidates)
+            created: list[str] = []
+            new_alerts = store_alerts(store, p.parcel_id, candidates, created=created)
+            created_by_tenant.setdefault(p.tenant, []).extend(created)
+            # S8 + S16: evidence tier on every alert; exposure -> impact from this parcel's scored looks
+            # (re-checked each run, as new clear looks arrive). Never a cause, never a detection.
+            from farm_monitoring import impact as _impact
+            for changed in _impact.refresh(store.alerts.for_parcel(p.parcel_id), state.looks, state.as_of,
+                                           village_context=p.pixel_class == "village_context",
+                                           stage_from_canopy=bool((state.sowing_model or {}).get("used"))):
+                store.alerts.replace(changed)
             report.parcels.append(ParcelOutcome(p.parcel_id, state_id=state.state_id, stage=state.stage,
                                                 status=rec.get("status"), rasters=archived, alerts_new=new_alerts))
 
@@ -761,12 +899,26 @@ def update_parcels(store: Storage, parcels: Iterable[Parcel], *, as_of: date, se
             village_key=village_key(members[0].lgd), lgd=members[0].lgd, season=g_season, year=g_year,
             as_of=g_as_of,
             run_id=run_id, parcel_count=len(members), village_condition=document.get("village_condition"),
-            onset=document.get("onset"), cohort=cohort_summary(list(records.values())),
+            onset=document.get("onset"), cohort=cohort_summary(list(records.values()), sowing_used),
+            drought=document.get("drought") or {}, members=member_rows,
             risk_summary={k: v for k, v in (document.get("risk") or {}).items() if k != "by_field"},
             knowledge=dict(document.get("knowledge") or {})))
         report.baselines.append(baseline.baseline_id)
         report.cache_files_uploaded += cache_sync.push_changed(started)
 
+    # WP8: signed alert.created webhooks for the alerts this run created (failures stay pending
+    # and are retried by the next dispatch).
+    for tenant, ids in created_by_tenant.items():
+        if not ids:
+            continue
+        try:
+            from farm_monitoring import webhooks as _wh
+            alerts = [a for a in (store.alerts.get(i) for i in ids) if a is not None]
+            by_id = {pp.parcel_id: pp for pp in parcels if pp.tenant == tenant}
+            report.webhooks[tenant] = _wh.dispatch_alerts(store, tenant, alerts, by_id)
+        except Exception as exc:  # noqa: BLE001 - delivery problems never fail a monitoring run
+            logger.warning("webhook dispatch failed for %s: %s", tenant, exc)
+            report.webhooks[tenant] = {"error": str(exc)[:200]}
     report.seconds = time.time() - t0
     return report
 

@@ -29,6 +29,28 @@ common:
       min_run_days: 5
       high_run_days: 10
       expires_days: 5
+    - id: WHT-HEAT
+      source: FPLS-2023-WHEAT-HEAT
+      status: draft
+      note: "Heat at heading and grain fill (Tmax 32 C and above) cuts grain set and grain weight. Indian optimum Tmax for anthesis to maturity is about 20-31 C by stage; 32 C is the heat-shock level, not the onset of loss"
+      kind: heat_stress_window
+      agent: terminal heat
+      stages: [heading, grain fill]
+      day: {tmax_min: 32}
+      min_run_days: 2
+      high_run_days: 5
+      expires_days: 3
+    - id: WHT-HEAT-SEVERE
+      source: FPLS-2023-WHEAT-HEAT
+      status: draft
+      note: "Tmax 35 C and above at heading and grain fill: severe terminal heat"
+      kind: heat_stress_window
+      agent: severe terminal heat
+      stages: [heading, grain fill]
+      day: {tmax_min: 35}
+      min_run_days: 1
+      high_run_days: 1
+      expires_days: 3
   calendar:
     source: LEGACY-PRIORS
     status: draft

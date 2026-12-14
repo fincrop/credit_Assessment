@@ -29,6 +29,28 @@ common:
       min_run_days: 3
       high_run_days: 5
       expires_days: 5
+    - id: GRM-HEAT
+      source: FPLS-2019-CHICKPEA-TEMP
+      status: draft
+      note: "Tmax 35 C and above at flowering and pod development lowers pollen viability and pod set (losses become substantial from 35 C; some effect from about 30 C)"
+      kind: heat_stress_window
+      agent: heat at flowering / pod set
+      stages: [flowering, pod fill]
+      day: {tmax_min: 35}
+      min_run_days: 2
+      high_run_days: 4
+      expires_days: 3
+    - id: GRM-COLD
+      source: FPLS-2019-CHICKPEA-TEMP
+      status: draft
+      note: "Mean temperature below about 15 C at flowering causes flower drop and poor pod set (cold-tolerance studies vary: 14-16 C)"
+      kind: cold_stress_window
+      agent: cold at flowering
+      stages: [flowering]
+      day: {tmean_max: 15}
+      min_run_days: 3
+      high_run_days: 6
+      expires_days: 3
   calendar:
     source: LEGACY-PRIORS
     status: draft

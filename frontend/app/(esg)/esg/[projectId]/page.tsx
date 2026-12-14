@@ -17,6 +17,7 @@ import { AoiMap } from '../../../(classification-monitoring)/classification/comp
 import { PlotPicker } from '../../_components/PlotPicker';
 import { ProjectBoundaryEditor, toAreas } from '../../_components/ProjectBoundaryEditor';
 import { Vm0051Calculator } from '../../_components/Vm0051Calculator';
+import { BoundaryStatusChip } from '../../../components/boundary/BoundaryReview';
 import {
   CHECK_LABELS, EVIDENCE_STATUS_LABELS, RISK_STYLE, STATE_LABELS, VERDICT_LABELS, esgApi,
   type BoundarySource, type CheckRun, type EvidenceItem, type PlotRow, type ProjectBoundary, type ProjectDetail,
@@ -68,6 +69,7 @@ export default function EsgProjectPage() {
   }, [projectId]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loads from the API when the page opens: syncing with the server is what this effect is for
     if (user) void load();
   }, [user, load]);
 
@@ -534,6 +536,11 @@ function PlotLine({ p, checks, open, framework, projectId, onToggle, onReviewed 
         <td className="px-5 py-3">
           <span className="font-semibold text-ink">{p.name}</span>
           <div className="text-[12.5px] text-ink-muted">{[p.crop, place, p.area_ha != null ? `${p.area_ha.toFixed(2)} ha` : null].filter(Boolean).join(' · ')}</div>
+          {p.boundary?.status && p.boundary.status !== 'consistent' && p.boundary.status !== 'not_assessed' && (
+            <div className="mt-1 flex items-center gap-1.5 text-[12px] text-ink-muted" title="The plot boundary check found a problem. Every check on this plot depends on the boundary; review it in Farm Monitoring.">
+              Boundary <BoundaryStatusChip status={p.boundary.status} stage={p.boundary.review_stage} />
+            </div>
+          )}
         </td>
         {checks.map((c) => (
           <td key={c} className="px-3 py-3">

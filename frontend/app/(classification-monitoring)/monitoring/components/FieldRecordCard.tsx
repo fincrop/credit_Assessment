@@ -1,6 +1,9 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
+import { BoundaryReview, BoundaryStatusChip } from '../../../components/boundary/BoundaryReview';
+import { SowingEvidence } from '../../../components/sowing/SowingEvidence';
+import { YieldEstimatorsTable } from '../../../components/yield/YieldEstimators';
 import {
   RECORD_STATUS_LABELS,
   RECORD_STATUS_STYLES,
@@ -63,11 +66,14 @@ export function FieldRecordCard({
   jobId,
   onset,
   onClose,
+  geometry,
 }: {
   record: FieldRecord;
   jobId: string;
   onset?: MonsoonOnset | null;
   onClose?: () => void;
+  /** The field's drawn / classified line, to draw beside the suggestion. */
+  geometry?: { type?: string; coordinates?: unknown } | null;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -200,6 +206,7 @@ export function FieldRecordCard({
         {main}
         {yld.label ? <Sub>{yld.label}</Sub> : null}
         {yld.note ? <Sub>{yld.note}</Sub> : null}
+        {yld.radiation_use ? <div className="mt-1"><YieldEstimatorsTable y={yld} /></div> : null}
       </>
     );
   }
@@ -261,6 +268,7 @@ export function FieldRecordCard({
           {sowingText}
           {sowing.regime ? <Sub>Regime: {sowing.regime.replace(/_/g, ' ')}</Sub> : null}
           {sowing.note ? <Sub>{sowing.note}</Sub> : null}
+          {record.sowing_evidence ? <div className="mt-1"><SowingEvidence evidence={record.sowing_evidence} label="Cues" /></div> : null}
         </Row>
         {(sowing.onset || onset?.date) && (
           <Row label="Monsoon onset">
@@ -301,6 +309,18 @@ export function FieldRecordCard({
             </span>
           ))}
         </div>
+      )}
+
+      {record.boundary_check && (
+        <details className="rounded-lg border border-stone-200 bg-white px-2.5 py-2 text-[12px]"
+                 open={!['consistent', 'too_early', 'insufficient_data', 'not_assessed'].includes(record.boundary_check.status)}>
+          <summary className="flex cursor-pointer select-none flex-wrap items-center gap-1.5 font-semibold text-stone-900">
+            Boundary <BoundaryStatusChip status={record.boundary_check.status} />
+          </summary>
+          <div className="mt-2">
+            <BoundaryReview check={record.boundary_check} drawn={geometry ?? undefined} compact />
+          </div>
+        </details>
       )}
 
       <button

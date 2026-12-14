@@ -63,6 +63,7 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
     }, []);
 
     useEffect(() => {
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- asks the server who is signed in when the app opens
         void refreshUser();
     }, [refreshUser]);
 

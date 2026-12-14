@@ -1,5 +1,20 @@
 # Crop Monitoring Framework
 
+> **Read this first (Dec 2026).** This is a **design reference**, not a description of the code.
+> The code is the raster engine (`src/raster/`, one village grid of 10 m pixels per run). The older
+> sample-point engine that implemented parts of this design (`src/pipeline.py`, `observe.py`,
+> `zones.py`, `state.py`, `nitrogen.py`, `yield_model.py`, `library.py`) was retired in P4
+> (`docs/deep-research-report-reviewed.md` section 6.5).
+>
+> **Not implemented in the raster engine:**
+> - management-zone split (section 5), planned as the shared boundary check (S18, section 6.6 of that doc);
+> - the daily cover / water / biomass state model (section 8);
+> - the three-estimator yield median (section 11). The raster engine publishes a district-anchored
+>   canopy index; a RUE estimator (S7) is planned;
+> - the MODIS / Landsat land-surface-temperature cues (sections 3 and 6).
+>
+> The nitrogen score is not published. Red-edge chlorophyll is compared with similar fields only.
+
 **Status:** final design for implementation  
 **Builds on:** classified parcels from `classification_monitoring/classification_model` and the product list in `crop_monitoring_full.md`  
 **Scope:** present-season monitoring for one farm in India, using Earth Engine plus the weather sources already wired in this repo  

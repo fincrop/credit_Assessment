@@ -25,10 +25,13 @@ from typing import Any, Callable
 
 from .collection import Collection, DuplicateId, MemoryCollection
 from .models import (Alert, EsgProject, EvidenceItem, GroundTruth, Lgd, Observation, Parcel, ParcelRaster,
-                     ParcelSeasonState, VillageBaseline, new_id, normalize_geometry, stable_id, village_key)
-from .repositories import (AlertRepository, BaselineRepository, Conflict, EsgProjectRepository, EvidenceRepository,
-                           GroundTruthRepository, ObservationRepository, ParcelRepository, RasterRepository,
-                           StateRepository)
+                     ParcelSeasonState, VillageBaseline, WebhookDelivery, WebhookSubscription, BoundaryCheck,
+                     BoundaryVersion, new_id,
+                     normalize_geometry, stable_id, village_key)
+from .repositories import (AlertRepository, BaselineRepository, Conflict, DeliveryRepository, EsgProjectRepository,
+                           EvidenceRepository, GroundTruthRepository, ObservationRepository, ParcelRepository,
+                           RasterRepository, StateRepository, WebhookRepository, BoundaryCheckRepository,
+                           BoundaryVersionRepository)
 
 STORAGE_ENV = "FI_STORAGE"          # "supabase" (alias "postgres"), "mongo" or "memory"
 DATABASE_URL_ENV = "DATABASE_URL"
@@ -46,6 +49,10 @@ class Storage:
     backend: str
     esg_projects: EsgProjectRepository = None  # type: ignore[assignment]  (set by Storage.over)
     esg_evidence: EvidenceRepository = None    # type: ignore[assignment]
+    webhooks: WebhookRepository = None          # type: ignore[assignment]
+    deliveries: DeliveryRepository = None       # type: ignore[assignment]
+    boundary_checks: BoundaryCheckRepository = None      # type: ignore[assignment]
+    boundary_versions: BoundaryVersionRepository = None  # type: ignore[assignment]
 
     @classmethod
     def over(cls, make: Callable[[str], Collection], backend: str) -> "Storage":
@@ -55,7 +62,11 @@ class Storage:
                    ground_truth=GroundTruthRepository(make("ground_truth")),
                    rasters=RasterRepository(make("rasters")), baselines=BaselineRepository(make("baselines")),
                    backend=backend, esg_projects=EsgProjectRepository(make("esg_projects")),
-                   esg_evidence=EvidenceRepository(make("esg_evidence")))
+                   esg_evidence=EvidenceRepository(make("esg_evidence")),
+                   webhooks=WebhookRepository(make("webhooks")),
+                   deliveries=DeliveryRepository(make("webhook_deliveries")),
+                   boundary_checks=BoundaryCheckRepository(make("boundary_checks")),
+                   boundary_versions=BoundaryVersionRepository(make("boundary_versions")))
 
 
 def memory_storage() -> Storage:

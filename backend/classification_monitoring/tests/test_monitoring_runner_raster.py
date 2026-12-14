@@ -4,11 +4,8 @@ from __future__ import annotations
 from classification_monitoring import monitoring_runner as mr
 
 
-def test_engine_defaults_to_raster(monkeypatch):
-    monkeypatch.delenv("MONITORING_ENGINE", raising=False)
-    assert mr._engine() == "raster"
-    monkeypatch.setenv("MONITORING_ENGINE", "point")
-    assert mr._engine() == "point"
+def test_there_is_one_monitoring_engine():
+    assert not hasattr(mr, "_engine") and not hasattr(mr, "_score_many")    # point engine retired (P4)
 
 
 def test_large_documents_drop_intervals_and_say_so(monkeypatch):

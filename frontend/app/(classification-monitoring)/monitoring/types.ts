@@ -1,3 +1,10 @@
+import type { VillageCondition } from '../../components/village/VillageNormalChart';
+import type { KnowledgeInfo } from '../../components/knowledge/KnowledgeBadge';
+import type { DroughtPanelData } from '../../components/village/DroughtPanel';
+import type { SowingEvidenceData } from '../../components/sowing/SowingEvidence';
+import type { RadiationUse, YieldEstimate } from '../../components/yield/YieldEstimators';
+import type { BoundaryCheckView } from '../../components/boundary/BoundaryReview';
+
 import type { AreaOfInterest } from '../classification/types';
 
 export type MonitorStage = 'queued' | 'observing' | 'analysing' | 'publishing' | 'complete' | 'failed';
@@ -81,17 +88,13 @@ export interface MonitorZone {
     note?: string;
   } | null;
   irrigation_dates?: string[];
+  /** One entry per clear look (raster engine). Older point-engine results carried cover / water /
+   *  biomass / nitrogen per interval; the point engine was retired in P4 (Dec 2026). */
   intervals?: Array<{
     date: string;
     kind: string;
     stage?: string;
-    tau?: number;
-    cover?: number;
-    water?: number;
-    biomass_kg_ha?: number;
-    uncertainty?: number;
-    stress?: { type?: string; stressed_fraction?: number } | null;
-    nitrogen?: { score?: number; band?: string } | null;
+    stress?: { type?: string; stressed_fraction?: number; class?: string; confirmed?: boolean } | null;
   }>;
 }
 
@@ -161,7 +164,7 @@ export interface FieldStress {
 }
 
 export interface FieldYield {
-  basis?: 'district_anchored' | 'index_only' | 'withheld' | 'insufficient_peers';
+  basis?: 'district_anchored' | 'index_only' | 'withheld' | 'insufficient_peers' | 'reference_curve';
   yield_index?: number | null;
   index_p10?: number | null;
   index_p90?: number | null;
@@ -171,6 +174,9 @@ export interface FieldYield {
   baseline_source?: string | null;
   label?: string | null;
   note?: string | null;
+  /** S7: radiation-use line and the median of both lines when both give t/ha. */
+  radiation_use?: RadiationUse | null;
+  combined?: YieldEstimate['combined'];
 }
 
 export type PhenologyCandidate = string | { crop?: string; ratio?: number; score?: number; error?: number };
@@ -190,6 +196,8 @@ export interface FieldRecord {
   field_id: string;
   crop: string;
   status?: RecordStatus;
+  /** S18 boundary check of this field (status, shares, suggested line; no pixel groups in job results). */
+  boundary_check?: BoundaryCheckView | null;
   area_ha?: number | null;
   confidence?: number | null;
   confidence_basis?: 'model' | 'reference_curve' | string | null;
@@ -201,6 +209,8 @@ export interface FieldRecord {
   last_clear_observation?: string | null;
   phenology_status?: string | null;
   sowing?: FieldSowing | null;
+  /** S9: cues with their implied dates, satellite-only estimate, radar looks per orbit track. */
+  sowing_evidence?: SowingEvidenceData | null;
   das?: number | null;
   stage?: string | null;
   stage_if_alternative?: { crop?: string; stage?: string } | null;
@@ -323,6 +333,12 @@ export interface MonitoringResult {
   records?: FieldRecord[];
   rasters?: { products?: RasterProduct[] } | null;
   onset?: MonsoonOnset | null;
+  /** The village cropland against its own past seasons (raster engine village_normal); village-level only. */
+  village_condition?: VillageCondition | null;
+  /** What the run knew: Knowledge Library level and scopes per crop. */
+  knowledge?: KnowledgeInfo | null;
+  /** Village drought panel (S3 + S13): separate indicators, each with its own status. */
+  drought?: DroughtPanelData | null;
   observations?: { s2_dates?: string[]; landsat_dates?: string[]; s1_dates?: string[] } | null;
 }
 

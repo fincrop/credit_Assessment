@@ -29,6 +29,17 @@ common:
       min_run_days: 5
       high_run_days: 10
       expires_days: 5
+    - id: CMN-FROST
+      source: GEN-FROST-TMIN
+      status: template
+      note: "Frost injures cumin severely at flowering and fruiting. The 3 C screen-minimum threshold is a generic frost-prone night, not a cumin trial value"
+      kind: cold_stress_window
+      agent: frost at flowering / fruiting
+      stages: [reproductive, fill]
+      day: {tmin_max: 3}
+      min_run_days: 1
+      high_run_days: 2
+      expires_days: 3
   calendar:
     source: KK-2016-CUMIN-PATAN
     status: draft

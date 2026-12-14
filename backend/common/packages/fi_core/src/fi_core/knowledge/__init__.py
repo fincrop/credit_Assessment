@@ -11,3 +11,5 @@ from fi_core.knowledge.resolve import (  # noqa: F401
     resolve,
 )
 from fi_core.knowledge.schema import SCHEMA_VERSION, Pack, Status  # noqa: F401
+from fi_core.knowledge.site import water_balance  # noqa: F401
+from fi_core.knowledge.drought import classify as classify_drought, drought_indicators  # noqa: F401

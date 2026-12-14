@@ -22,14 +22,13 @@ interface Props {
 
 export function FarmerInfoForm({ value, onChange, optional = false }: Props) {
   const [query, setQuery] = useState('');
-  const [hits, setHits] = useState<AgriStackHit[]>([]);
+  const [found, setHits] = useState<AgriStackHit[]>([]);
   const [searching, setSearching] = useState(false);
+  // Under two characters there is no search, so nothing is shown.
+  const hits = query.trim().length < 2 ? [] : found;
 
   useEffect(() => {
-    if (query.trim().length < 2) {
-      setHits([]);
-      return;
-    }
+    if (query.trim().length < 2) return;
     const t = setTimeout(async () => {
       setSearching(true);
       try {

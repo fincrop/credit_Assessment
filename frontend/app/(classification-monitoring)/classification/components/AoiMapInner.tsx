@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import '@geoman-io/leaflet-geoman-free';
@@ -9,6 +9,10 @@ import type { AreaOfInterest, ClassStat } from '../types';
 import { geometryAreaHa, geometryCentroid, formatHa, NON_CROP_COLORS, classColor } from '../types';
 import { AOI_COLORS } from '../lib/parseAoi';
 import { MAP_COLORS } from '../../../lib/mapStyle';
+import { parseLatLng } from '../../../lib/coords';
+
+/** Zoom for a pasted point: close enough to see and draw a 1-2 acre field. */
+const SEARCH_ZOOM = 17;
 
 interface Props {
   areas: AreaOfInterest[];
@@ -106,27 +110,65 @@ export default function AoiMapInner({
 
   // Refs mirror props so the Leaflet callbacks registered once on mount always
   // read current values without re-registering (which would drop the map).
+  // Synced in a layout effect, which runs before every passive effect below.
   const areasRef = useRef(areas);
-  areasRef.current = areas;
   const onAreasChangeRef = useRef(onAreasChange);
-  onAreasChangeRef.current = onAreasChange;
   const onFieldClickRef = useRef(onFieldClick);
-  onFieldClickRef.current = onFieldClick;
   const onHoverRef = useRef(onHover);
-  onHoverRef.current = onHover;
   const resultLayerRef = useRef(resultLayer);
-  resultLayerRef.current = resultLayer;
   const selectedFieldIdRef = useRef(selectedFieldId);
-  selectedFieldIdRef.current = selectedFieldId;
   const outlineOnlyRef = useRef(Boolean(rasterOverlay));
-  outlineOnlyRef.current = Boolean(rasterOverlay);
   const resultGeoJsonRef = useRef<L.GeoJSON | null>(null);
   const pinGroupRef = useRef<L.FeatureGroup | null>(null);
   const pinsRef = useRef(pins);
-  pinsRef.current = pins;
   const focusBoundsRef = useRef(focusBounds);
-  focusBoundsRef.current = focusBounds;
+  useLayoutEffect(() => {
+    areasRef.current = areas;
+    onAreasChangeRef.current = onAreasChange;
+    onFieldClickRef.current = onFieldClick;
+    onHoverRef.current = onHover;
+    resultLayerRef.current = resultLayer;
+    selectedFieldIdRef.current = selectedFieldId;
+    outlineOnlyRef.current = Boolean(rasterOverlay);
+    pinsRef.current = pins;
+    focusBoundsRef.current = focusBounds;
+  });
   const rasterLayerRef = useRef<L.ImageOverlay | null>(null);
+  const searchMarkerRef = useRef<L.CircleMarker | null>(null);
+  const [coordQuery, setCoordQuery] = useState('');
+  const [coordError, setCoordError] = useState<string | null>(null);
+
+  // Fly to a pasted lat, lng and mark it, so the farm can be found and drawn.
+  const searchCoords = () => {
+    const map = mapRef.current;
+    if (!map) return;
+    const p = parseLatLng(coordQuery);
+    if (!p) {
+      setCoordError('Paste a location as lat, lng, for example 21.05312, 71.41835');
+      return;
+    }
+    setCoordError(null);
+    searchMarkerRef.current?.remove();
+    searchMarkerRef.current = L.circleMarker([p.lat, p.lng], {
+      pane: 'pins',
+      radius: 7,
+      color: '#ffffff',
+      weight: 2,
+      fillColor: MAP_COLORS.draw,
+      fillOpacity: 1,
+      interactive: false,
+    })
+      .bindTooltip(`${p.lat.toFixed(6)}, ${p.lng.toFixed(6)}`, { permanent: true, direction: 'top', offset: [0, -8] })
+      .addTo(map);
+    map.setView([p.lat, p.lng], Math.max(map.getZoom(), SEARCH_ZOOM), { animate: true });
+  };
+
+  const clearSearch = () => {
+    setCoordQuery('');
+    setCoordError(null);
+    searchMarkerRef.current?.remove();
+    searchMarkerRef.current = null;
+  };
 
   const redrawAoi = useCallback(() => {
     const group = aoiGroupRef.current;
@@ -381,6 +423,7 @@ export default function AoiMapInner({
       pinGroupRef.current = null;
       resultGeoJsonRef.current = null;
       rasterLayerRef.current = null;
+      searchMarkerRef.current = null;
     };
     // Mount-only: handlers read through refs, so this must not re-run.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -454,7 +497,9 @@ export default function AoiMapInner({
   const rasterBoundsKey = rasterOverlay ? JSON.stringify(rasterOverlay.bounds) : null;
   const rasterOpacity = rasterOverlay?.opacity ?? 1;
   const rasterOpacityRef = useRef(rasterOpacity);
-  rasterOpacityRef.current = rasterOpacity;
+  useLayoutEffect(() => {
+    rasterOpacityRef.current = rasterOpacity;
+  });
 
   // The PNG is already reprojected to Web Mercator, so an image overlay on its
   // lat/lon bounds lands on the right pixels. Never re-stretched here.
@@ -487,6 +532,48 @@ export default function AoiMapInner({
   return (
     <div ref={shellRef} className={`classification-map ${heightClass}`}>
       <div ref={containerRef} className="h-full w-full" />
+      {!readOnly ? (
+        <form
+          role="search"
+          aria-label="Find a location"
+          onSubmit={(e) => {
+            e.preventDefault();
+            searchCoords();
+          }}
+          className="absolute top-3 left-1/2 -translate-x-1/2 z-[1000] w-[min(380px,calc(100%-140px))] pointer-events-auto"
+        >
+          <div className="flex items-center gap-1 rounded-lg bg-white shadow-md border border-stone-300 pl-3 pr-1 py-1">
+            <input
+              type="text"
+              inputMode="decimal"
+              value={coordQuery}
+              onChange={(e) => {
+                setCoordQuery(e.target.value);
+                if (coordError) setCoordError(null);
+              }}
+              placeholder="Paste lat, lng (e.g. 21.05312, 71.41835)"
+              aria-label="Latitude and longitude"
+              aria-invalid={coordError ? true : undefined}
+              className="flex-1 min-w-0 bg-transparent text-[13px] text-stone-800 placeholder-stone-400 outline-none"
+            />
+            {coordQuery ? (
+              <button type="button" onClick={clearSearch} aria-label="Clear location"
+                className="px-1.5 text-stone-400 hover:text-stone-700 text-sm leading-none">
+                ×
+              </button>
+            ) : null}
+            <button type="submit"
+              className="rounded-md bg-stone-900 px-2.5 py-1 text-[12px] font-medium text-white hover:bg-stone-700">
+              Go
+            </button>
+          </div>
+          {coordError ? (
+            <p role="alert" className="mt-1 rounded-md bg-white/95 px-2 py-1 text-[12px] text-red-700 shadow">
+              {coordError}
+            </p>
+          ) : null}
+        </form>
+      ) : null}
       {toolbar ? (
         <div className="absolute top-3 right-3 z-[1100] pointer-events-auto">{toolbar}</div>
       ) : null}

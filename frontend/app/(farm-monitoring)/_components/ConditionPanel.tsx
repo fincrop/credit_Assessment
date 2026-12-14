@@ -9,7 +9,14 @@ import {
 } from './ui';
 
 type Tab = 'health' | 'nutrient' | 'pest';
-const PEST_TYPES = ['pest_risk_window', 'disease_risk_window'];
+// Risk windows: pest / disease, and heat / cold at a sensitive stage (S5). Never detections.
+const PEST_TYPES = ['pest_risk_window', 'disease_risk_window', 'heat_stress_window', 'cold_stress_window'];
+const KIND_LABEL: Record<string, string> = {
+  disease_risk_window: 'Disease',
+  pest_risk_window: 'Pest',
+  heat_stress_window: 'Heat at a sensitive stage',
+  cold_stress_window: 'Cold at a sensitive stage',
+};
 
 /** Value range per layer, so a curve keeps one honest scale from date to date. */
 const CURVE_DOMAIN: Record<string, [number, number]> = {
@@ -304,7 +311,7 @@ function NutrientTable({ rows, fills, ndre, selected, onPick, stageAt }: {
             <th className={`${TH} text-left`}>Stage</th>
             <th className={`${TH} text-right`}>NDRE</th>
             <th className={`${TH} text-right`}>vs similar (z)</th>
-            <th className={`${TH} text-left`}>Nitrogen status</th>
+            <th className={`${TH} text-left`}>Chlorophyll vs similar fields</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-rule">
@@ -348,7 +355,7 @@ function NutrientTable({ rows, fills, ndre, selected, onPick, stageAt }: {
         </tbody>
       </table>
       </div>
-      <p className="mt-2 text-[12px] text-ink-muted">Canopy nitrogen from the red-edge band: not a soil test and not a fertiliser rate.</p>
+      <p className="mt-2 text-[12px] text-ink-muted">Red-edge chlorophyll compared with similar fields. It is not a nitrogen test, a soil test or a fertiliser rate, and it does not say why a field is lower.</p>
     </>
   );
 }
@@ -399,7 +406,7 @@ function PestTable({ alerts }: { alerts: ParcelAlert[] }) {
       <table className="w-full border-collapse text-[13.5px]">
         <thead className="sticky top-0 z-[1] bg-paper-raised shadow-[inset_0_-1px_0_#C9D2CD]">
           <tr>
-            <th className={`${TH} text-left`}>Pest / disease</th>
+            <th className={`${TH} text-left`}>Pest, disease or weather</th>
             <th className={`${TH} text-left`}>Window</th>
             <th className={`${TH} text-left`}>Stage</th>
             <th className={`${TH} text-left`}>Risk</th>
@@ -414,7 +421,7 @@ function PestTable({ alerts }: { alerts: ParcelAlert[] }) {
                 <td className={TD}>
                   <span className="font-medium text-ink">{a.agent || titleCase(a.type)}</span>
                   <span className="block text-[12px] text-ink-muted">
-                    {a.type === 'disease_risk_window' ? 'Disease' : 'Pest'}{a.evidence?.forecast ? ' · from forecast' : ''}
+                    {KIND_LABEL[a.type] ?? titleCase(a.type)}{a.evidence?.forecast ? ' · from forecast' : ''}
                   </span>
                 </td>
                 <td className={`${TD} whitespace-nowrap`}>{fmtDate(a.starts, false)} → {fmtDate(a.expires, false)}</td>
@@ -427,7 +434,7 @@ function PestTable({ alerts }: { alerts: ParcelAlert[] }) {
         </tbody>
       </table>
       </div>
-      <p className="mt-2 text-[12px] text-ink-muted">Weather and crop stage favour these pests and diseases. They are risk windows, not detections.</p>
+      <p className="mt-2 text-[12px] text-ink-muted">Weather and crop stage favour these pests and diseases, or bring heat or cold at a sensitive stage. They are risk windows, not detections or observed damage.</p>
     </>
   );
 }

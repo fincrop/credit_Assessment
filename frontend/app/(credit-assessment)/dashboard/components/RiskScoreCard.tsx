@@ -4,9 +4,12 @@ import type { AssessmentPayload, FarmAssessment, ReasonCode } from '../../../typ
 import { useRiskView } from '../../_lib/useRiskView';
 import { terminalStateOfFarm } from '../../_lib/terminalState';
 import {
+  cviMethodLabel,
+  cviVersionOfPayload,
   formatScoreOne,
   resolveWeights,
   subIndexLabel,
+  subIndexSource,
   SUBSTANTIVE_SUBINDEX_KEYS,
 } from '../../_lib/formatRisk';
 import {
@@ -166,6 +169,61 @@ function NoHoldingScore({ farms }: { farms: FarmAssessment[] | undefined }) {
   );
 }
 
+const PENALTY_LABELS: Record<string, string> = {
+  parcel_marginal: 'Marginal parcel (small or irregular for 10 m imagery)',
+  land_cover_flagged: 'Land cover doubtful (may not be cropland)',
+  geometry_substituted: 'Boundary substituted (score measured around the plot, not on it)',
+};
+
+function penaltyLabel(k: string): string {
+  return PENALTY_LABELS[k] ?? k.replace(/_/g, ' ');
+}
+
+/**
+ * How data confidence turned the raw index into the score (WP4): raw index ×
+ * confidence gate, and every discount the gate applied with its reason. Shown
+ * for the whole holding, and per plot when plots were discounted.
+ */
+function ConfidenceGateRow({ view }: { view: ReturnType<typeof useRiskView> }) {
+  const single = view.gatePenalties ?? null;
+  const plots = (view.perFarm || [])
+    .filter((f) => f.gate_penalties && Object.keys(f.gate_penalties.factors || {}).length > 0)
+    .map((f) => ({ id: f.farm_id || f.plot_key || 'plot', gp: f.gate_penalties! }));
+  const factors = Object.entries(single?.factors || {});
+  if (view.gate == null && !factors.length && !plots.length) return null;
+  const discounted = factors.length > 0 || plots.length > 0;
+
+  return (
+    <div className="mt-2 rounded-md border border-rule bg-paper/30 px-2.5 py-2 text-[11px] text-ink-2">
+      <p className="font-semibold text-ink">
+        Data confidence{view.gate != null ? ` ×${view.gate.toFixed(2)}` : ''}
+        {view.rawIndex != null && view.score != null && (
+          <span className="font-normal text-ink-2">
+            {' '}· raw index {formatScoreOne(view.rawIndex)} × {view.gate?.toFixed(2) ?? '—'} = {formatScoreOne(view.score)} (0–100 index)
+          </span>
+        )}
+      </p>
+      {!discounted ? (
+        <p className="mt-0.5 text-ink-muted">No discount for parcel size, land cover or boundary.</p>
+      ) : (
+        <ul className="mt-1 space-y-0.5">
+          {factors.map(([k, v]) => (
+            <li key={k}>• {penaltyLabel(k)} <span className="font-mono text-ink">×{v.toFixed(2)}</span></li>
+          ))}
+          {single && factors.length > 1 && (
+            <li className="text-ink-muted">Combined ×{single.applied.toFixed(2)} (never below ×{single.floor.toFixed(2)})</li>
+          )}
+          {!factors.length && plots.map(({ id, gp }) => (
+            <li key={id}>
+              • {id}: {Object.entries(gp.factors).map(([k, v]) => `${penaltyLabel(k)} ×${v.toFixed(2)}`).join('; ')}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 /**
  * Single KBS block beside Farmer Details (60% / 40%).
  * HARD RULE: only pass `data` when job SUCCESS.
@@ -313,6 +371,7 @@ export function RiskScoreCard({
                   <div
                     key={k}
                     className="rounded-md border border-rule bg-paper/40 px-2 py-1.5 space-y-1"
+                    title={subIndexSource(k)}
                   >
                     <div className="flex items-start justify-between gap-1">
                       <div className="flex items-center gap-1 min-w-0">
@@ -336,10 +395,20 @@ export function RiskScoreCard({
                         weight {formatScoreOne(w)}%
                       </p>
                     )}
+                    {subIndexSource(k) && (
+                      <p className="text-[9.5px] text-ink-muted leading-snug line-clamp-2">{subIndexSource(k)}</p>
+                    )}
                   </div>
                 );
               })}
             </div>
+          )}
+
+          <ConfidenceGateRow view={view} />
+          {view.score != null && (
+            <p className="mt-1.5 text-[10.5px] text-ink-muted">
+              Vigour method: {cviMethodLabel(cviVersionOfPayload(data))}
+            </p>
           )}
 
           {notes.length > 0 && (

@@ -9,6 +9,9 @@ import {
   type RecordStatus,
 } from '../types';
 import { FieldRecordCard } from './FieldRecordCard';
+import { KnowledgeBadge } from '../../../components/knowledge/KnowledgeBadge';
+import { VillageConditionChip, VillageNormalChart } from '../../../components/village/VillageNormalChart';
+import { DroughtPanel, DroughtSummary } from '../../../components/village/DroughtPanel';
 
 function StatusBadge({ status }: { status?: string | null }) {
   if (!status) return <span className="text-stone-400">—</span>;
@@ -154,6 +157,7 @@ export function ResultsPanel({
           record={record}
           jobId={result.job_id}
           onset={result.onset}
+          geometry={(result.fields?.features || []).find((f) => String(f.properties?.field_id) === String(record.field_id))?.geometry as { type?: string; coordinates?: unknown } | undefined}
           onClose={records.length > 1 && onSelectField ? () => onSelectField(null) : undefined}
         />
       )}
@@ -219,6 +223,26 @@ export function ResultsPanel({
             </p>
           )}
         </div>
+      )}
+      {(result.village_condition || result.knowledge || result.drought) && (
+        <details className="rounded-xl border border-rule bg-white px-3 py-2 text-[12px]" open={result.village_condition?.status === 'below_normal'}>
+          <summary className="flex cursor-pointer select-none flex-wrap items-center gap-2 font-semibold text-stone-900">
+            Village season
+            {result.village_condition && <VillageConditionChip status={result.village_condition.status} />}
+            {result.knowledge && <span onClick={(e) => e.preventDefault()}><KnowledgeBadge knowledge={result.knowledge} /></span>}
+          </summary>
+          <div className="mt-2">
+            <VillageNormalChart condition={result.village_condition} onsetDate={result.onset?.date ?? null} compact />
+          </div>
+          {result.drought && (
+            <div className="mt-3 border-t border-rule pt-2">
+              <p className="mb-1.5 flex flex-wrap items-center gap-2 font-semibold text-stone-900">
+                Drought indicators <DroughtSummary drought={result.drought} />
+              </p>
+              <DroughtPanel drought={result.drought} compact />
+            </div>
+          )}
+        </details>
       )}
       <div className="grid grid-cols-3 gap-2">
         {[
@@ -316,9 +340,9 @@ export function ResultsPanel({
                 <tr>
                   <th className="py-1 pr-2 font-medium">Date</th>
                   <th className="py-1 pr-2 font-medium">View</th>
-                  <th className="py-1 pr-2 font-medium">Cover</th>
                   <th className="py-1 pr-2 font-medium">Stress</th>
-                  <th className="py-1 font-medium">N</th>
+                  <th className="py-1 pr-2 font-medium">Share of field</th>
+                  <th className="py-1 font-medium">Confirmed</th>
                 </tr>
               </thead>
               <tbody>
@@ -326,9 +350,9 @@ export function ResultsPanel({
                   <tr key={item.date} className="border-t border-rule">
                     <td className="py-1 pr-2 font-mono">{item.date.slice(5)}</td>
                     <td className="py-1 pr-2">{item.kind}</td>
-                    <td className="py-1 pr-2">{num(item.cover, 2)}</td>
                     <td className="py-1 pr-2">{item.stress?.type || '—'}</td>
-                    <td className="py-1">{item.nitrogen?.band || '—'}</td>
+                    <td className="py-1 pr-2">{item.stress?.stressed_fraction != null ? `${Math.round(item.stress.stressed_fraction * 100)}%` : '—'}</td>
+                    <td className="py-1">{item.stress?.confirmed == null ? '—' : item.stress.confirmed ? 'yes' : 'not yet'}</td>
                   </tr>
                 ))}
               </tbody>

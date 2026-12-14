@@ -40,6 +40,17 @@ const PRE_LABEL: Record<string, string> = {
 };
 const INPUT = 'h-9 rounded-lg border border-rule-strong bg-card px-2 text-[13px] text-ink outline-none focus:border-accent';
 
+// A typical transplanted-rice season; the radar check's estimate and farmer records refine it.
+const TYPICAL_SEASON_DAYS = 120;
+
+function unitsFromPlots(params: Params, plots: PlotRow[]): Unit[] {
+  return plots.map((p) => {
+    const base: Scenario = { water_regime: 'continuous', preseason: 'not_flooded_lt_180d', cultivation_days: TYPICAL_SEASON_DAYS,
+                             straw_type: 'straw_gt_30d', straw_t_ha: params.baseline_straw_t_ha };
+    return { name: p.name, area_ha: Number((p.area_ha ?? 1).toFixed(3)), baseline: base, project: { ...base, water_regime: 'multiple_drainage' } };
+  });
+}
+
 export function Vm0051Calculator({ projectId, plots }: { projectId: string; plots: PlotRow[] }) {
   const [params, setParams] = useState<Params | null>(null);
   const [units, setUnits] = useState<Unit[]>([]);
@@ -58,21 +69,22 @@ export function Vm0051Calculator({ projectId, plots }: { projectId: string; plot
     }).catch(() => setError('Could not load the VM0051 factors'));
   }, []);
 
-  // A typical transplanted-rice season; the radar check's estimate and farmer records refine it.
-  const lt = () => 120;
   const fromPlots = () => {
     if (!params) return;
-    setUnits(plots.map((p) => {
-      const base: Scenario = { water_regime: 'continuous', preseason: 'not_flooded_lt_180d', cultivation_days: lt(),
-                               straw_type: 'straw_gt_30d', straw_t_ha: params.baseline_straw_t_ha };
-      return { name: p.name, area_ha: Number((p.area_ha ?? 1).toFixed(3)), baseline: base, project: { ...base, water_regime: 'multiple_drainage' } };
-    }));
+    setUnits(unitsFromPlots(params, plots));
     setOut(null);
   };
-  useEffect(() => {
-    if (params && !units.length && plots.length) fromPlots();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [params, plots.length]);
+  // Start from the project's plots once the factors are in (and again when the plot count
+  // changes while the list is empty); adjusted while rendering, not in an effect.
+  const seedKey = params ? plots.length : -1;
+  const [seededFor, setSeededFor] = useState(-1);
+  if (seededFor !== seedKey) {
+    setSeededFor(seedKey);
+    if (params && plots.length && !units.length) {
+      setUnits(unitsFromPlots(params, plots));
+      setOut(null);
+    }
+  }
 
   const efc = efcKey === 'custom' ? Number(efcCustom) : params?.efc_tier1[efcKey];
   const source = efcKey === 'custom' ? efcSource : `IPCC 2019 Refinement Table 5.11 Tier 1 (${efcKey.replace('_', ' ')})`;

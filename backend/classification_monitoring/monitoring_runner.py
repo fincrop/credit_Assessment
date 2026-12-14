@@ -55,46 +55,21 @@ def process_monitoring_job(jobs_col: Any, job_id: str) -> None:
         if not fields:
             raise ValueError("The job has no field boundary.")
 
-        from src.models import MonitorRequest
-        from src.pipeline import combine_runs, run_monitoring
-
-        if _engine() == "raster":
-            document = _score_raster(jobs_col, job_id, inputs, fields)
-            document["job_id"] = job_id
-            # The parcel store wants each zone's geometry and record; the job
-            # document keeps them once (fields / records) to stay small.
-            geom = {str((f.get("properties") or {}).get("field_id")): f.get("geometry")
-                    for f in (document.get("fields") or {}).get("features") or []}
-            rec = {str(r.get("field_id")): r for r in document.get("records") or []}
-            _store_parcels(jobs_col, job_id, {
-                "lineage": document.get("lineage") or {}, "season": document.get("season"),
-                "as_of": document.get("as_of"), "crop": document.get("crop"),
-                "zones": [{**z, "geometry": geom.get(str(z.get("source_field_id"))),
-                           "record": rec.get(str(z.get("source_field_id")))}
-                          for z in document.get("zones") or []],
-            }, None)
-        elif len(fields) == 1:
-            field = fields[0]
-            _stamp(jobs_col, job_id, stage="analysing", percent=55, message="Scoring zones, sowing, stress and yield.")
-            request = _request(inputs, field)
-            document = _jsonable(run_monitoring(request))
-            from src.yield_model import strip_yield_internals
-            strip_yield_internals(document)
-            document["name"] = str(inputs.get("name") or field.get("name") or field["crop"])
-            document["job_id"] = job_id
-            document["farm_count"] = 1
-            _store_parcels(jobs_col, job_id, document, field["geometry"])
-        else:
-            document = _score_many(jobs_col, job_id, inputs, fields)
-            document["job_id"] = job_id
-            parcel_doc = {
-                "lineage": document.get("lineage") or {},
-                "season": document.get("season"),
-                "as_of": document.get("as_of"),
-                "crop": document.get("crop"),
-                "zones": document.pop("parcel_zones", []),
-            }
-            _store_parcels(jobs_col, job_id, parcel_doc, None)
+        # One engine: the raster engine (the point engine was retired in P4, Dec 2026).
+        document = _score_raster(jobs_col, job_id, inputs, fields)
+        document["job_id"] = job_id
+        # The parcel store wants each zone's geometry and record; the job
+        # document keeps them once (fields / records) to stay small.
+        geom = {str((f.get("properties") or {}).get("field_id")): f.get("geometry")
+                for f in (document.get("fields") or {}).get("features") or []}
+        rec = {str(r.get("field_id")): r for r in document.get("records") or []}
+        _store_parcels(jobs_col, job_id, {
+            "lineage": document.get("lineage") or {}, "season": document.get("season"),
+            "as_of": document.get("as_of"), "crop": document.get("crop"),
+            "zones": [{**z, "geometry": geom.get(str(z.get("source_field_id"))),
+                       "record": rec.get(str(z.get("source_field_id")))}
+                      for z in document.get("zones") or []],
+        }, None)
 
         document = _fit_document(document)
         _stamp(jobs_col, job_id, stage="publishing", percent=90, message="Writing the farm document and map.")
@@ -231,86 +206,6 @@ def _fields_from_job(jobs_col: Any, job: dict) -> list[dict]:
     }]
 
 
-def _request(inputs: dict, field: dict, *, hint: bool = True):
-    from src.models import MonitorRequest
-
-    return MonitorRequest(
-        crop=field["crop"],
-        geometry=field["geometry"],
-        confidence=float(field.get("confidence") if field.get("confidence") is not None else inputs.get("confidence") or 0.8),
-        season=(inputs.get("season") or None),
-        ecoregion=(inputs.get("ecoregion") or None),
-        as_of=_day(inputs.get("as_of")),
-        sowing_hint=_day(inputs.get("sowing_date")) if hint else None,
-        sowing_hint_source=str(inputs.get("sowing_source") or "provided"),
-        district_yield_t_ha=_float(inputs.get("district_yield_t_ha")),
-        cluster_id=_text(inputs.get("cluster_id")),
-        village=_text(inputs.get("village")),
-        classification_job_id=_text(inputs.get("classification_job_id")),
-        source_field_id=str(field["field_id"]),
-    )
-
-
-def _score_many(jobs_col: Any, job_id: str, inputs: dict, fields: list[dict]) -> dict:
-    """Read Earth Engine once per crop, then score every field from that stack."""
-    from collections import defaultdict
-    from datetime import date as date_cls
-
-    from src.library import get_prior, resolve_window
-    from src.observe import fetch_field_stacks
-    from src.pipeline import combine_runs, run_monitoring
-
-    as_of = _day(inputs.get("as_of")) or date_cls.today()
-    season = inputs.get("season") or None
-    groups: dict[str, list] = defaultdict(list)
-    for field in fields:
-        groups[field["crop"]].append(field)
-    shared = dict(inputs)
-    if len(groups) > 1:
-        shared["district_yield_t_ha"] = None
-    pieces = []
-    done = 0
-    total = max(len(fields), 1)
-    for crop, group in groups.items():
-        window = resolve_window(crop, as_of, season, get_prior(crop))
-        _stamp(
-            jobs_col, job_id,
-            stage="observing", percent=15,
-            message=f"Reading satellite data once for {len(group)} {crop} fields.",
-        )
-        logger.info("Reading 10-day composites for %s %s fields", len(group), crop)
-        stacks = fetch_field_stacks(group, window.monitor_start, window.monitor_end, crop)
-        group_pieces = []
-        for field in group:
-            done += 1
-            _stamp(
-                jobs_col, job_id,
-                stage="analysing",
-                percent=20 + int(70 * done / total),
-                message=f"Scoring {crop} field {done} of {total}.",
-            )
-            stack = stacks.get(str(field["field_id"]))
-            if stack is None or not stack.pixels:
-                group_pieces.append((field, None))
-                continue
-            group_pieces.append((field, run_monitoring(_request(shared, field, hint=False), stack)))
-        _apply_village_peers(group_pieces)
-        pieces.extend(group_pieces)
-    lineage = {
-        "cluster_id": _text(inputs.get("cluster_id")),
-        "village": _text(inputs.get("village")),
-        "classification_job_id": _text(inputs.get("classification_job_id")),
-        "source_field_id": None,
-    }
-    return _jsonable(combine_runs(
-        pieces,
-        name=str(inputs.get("name") or "Monitoring"),
-        season=str(season or ""),
-        as_of=as_of.isoformat(),
-        lineage=lineage,
-    ))
-
-
 MAX_RESULT_BYTES = 14_000_000      # Mongo caps a document at 16 MB
 
 
@@ -331,15 +226,12 @@ def _fit_document(document: dict) -> dict:
     document["trimmed"] = {
         "reason": f"result was {size / 1e6:.1f} MB; per-look intervals omitted. The local monitoring file keeps them",
     }
+    if len(json.dumps(document, default=str)) > MAX_RESULT_BYTES:
+        for r in document.get("records") or []:
+            if isinstance(r.get("boundary_check"), dict):
+                r["boundary_check"].pop("suggested_geometry", None)
+        document["trimmed"]["reason"] += "; suggested boundary lines omitted (statuses kept)"
     return document
-
-
-def _engine() -> str:
-    """raster (default): 10 m pixel stacks per village. point: the legacy
-    sample-point engine, kept for shadow-mode comparison only."""
-    import os
-
-    return (os.environ.get("MONITORING_ENGINE") or "raster").strip().lower()
 
 
 def raster_root() -> Path:
@@ -471,6 +363,8 @@ def _score_raster(jobs_col: Any, job_id: str, inputs: dict, fields: list[dict]) 
         district_yields=_district_rows(inputs, sorted({f["crop"] for f in fields})),
         sowing_records=records, name=str(inputs.get("name") or "Monitoring"),
         village_normal=True,
+        soil_map=True, drought_panel=True,     # P5: village soil water capacity and drought panel
+        boundary_check=True,                   # P7 (S18): pixel-level boundary check per field
         lineage={
             "cluster_id": _text(inputs.get("cluster_id")),
             "village": _text(inputs.get("village")),
@@ -487,32 +381,12 @@ def _score_raster(jobs_col: Any, job_id: str, inputs: dict, fields: list[dict]) 
 
     document = _jsonable(engine.run(req, progress=progress))
     document["raster_dir"] = str(out_dir)
+    # A village job can hold thousands of fields: keep each field's boundary status, shares and
+    # suggested line, not the per-pixel group shapes (those are for the parcel page).
+    for r in document.get("records") or []:
+        if isinstance(r.get("boundary_check"), dict):
+            r["boundary_check"].pop("groups", None)
     return document
-
-
-def _apply_village_peers(pieces: list) -> None:
-    """Rank yield against the other farms of this crop in the same run."""
-    from src.yield_model import strip_yield_internals, with_village_peers
-
-    integrals = []
-    for _field, doc in pieces:
-        if not doc:
-            continue
-        for zone in doc.get("zones") or []:
-            yielded = zone.get("yield") or {}
-            value = yielded.get("cover_integral")
-            if isinstance(value, (int, float)):
-                integrals.append(float(value))
-    if len(integrals) >= 15:
-        for _field, doc in pieces:
-            if not doc:
-                continue
-            for zone in doc.get("zones") or []:
-                if zone.get("yield"):
-                    zone["yield"] = with_village_peers(zone["yield"], integrals)
-    for _field, doc in pieces:
-        if doc:
-            strip_yield_internals(doc)
 
 
 def _text(value: Any) -> Optional[str]:

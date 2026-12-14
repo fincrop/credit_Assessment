@@ -287,8 +287,9 @@ def test_waterlogging_is_typed_from_open_water_pixels():
 # ── yield index ─────────────────────────────────────────────────────────────
 def test_yield_is_index_only_without_district_figures_and_ranks_fields():
     peers = [_curve("Cotton", date(2026, 6, 15)) * (1 + 0.03 * (i % 5 - 2)) for i in range(12)]
-    ints = [yield_index.canopy_integral(DAYS, p, date(2026, 6, 15), "Cotton", AS_OF)[0] for p in peers]
-    low, share = yield_index.canopy_integral(DAYS, peers[0] * 0.8, date(2026, 6, 15), "Cotton", AS_OF)
+    cotton = (60, 150)          # the Cotton pack's reproductive window (EngineKnowledge.yield_window)
+    ints = [yield_index.canopy_integral(DAYS, p, date(2026, 6, 15), "Cotton", AS_OF, window=cotton)[0] for p in peers]
+    low, share = yield_index.canopy_integral(DAYS, peers[0] * 0.8, date(2026, 6, 15), "Cotton", AS_OF, window=cotton)
     out = yield_index.estimate(low, share, ints, 0.0, None)
     assert out["basis"] == "index_only" and out["yield_t_ha"] is None
     assert out["yield_index"] < 0.9

@@ -421,12 +421,12 @@ def _sync_pull(folder: Path) -> None:
 
 
 def _pull_weather(grid: Grid, start: date, end: date):
-    from src.observe import _weather
+    from src.raster.weather import village_weather
 
     ee = _ee()
     lon0, lat0, lon1, lat1 = grid.lonlat_bounds()
     geom = ee.Geometry.Rectangle([lon0, lat0, lon1, lat1])
-    return _weather(ee, geom, start, end, (lat0 + lat1) / 2, storms=True, longitude=(lon0 + lon1) / 2)
+    return village_weather(ee, geom, start, end, (lat0 + lat1) / 2, storms=True, longitude=(lon0 + lon1) / 2)
 
 
 def _weather_rows(days) -> list[dict]:
@@ -444,7 +444,7 @@ def _weather_rows(days) -> list[dict]:
 
 
 def _weather_days(rows: list[dict]):
-    from src.models import WeatherDay
+    from src.raster.weather import WeatherDay
 
     out = []
     for row in rows:

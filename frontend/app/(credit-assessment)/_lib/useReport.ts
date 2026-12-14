@@ -34,34 +34,29 @@ export function useReport(
   const plotKey = opts?.plotKey;
   const id = (farmerId || '').trim();
 
-  const [state, setState] = useState<ReportState>({
-    report: null,
-    loading: false,
-    problem: null,
-  });
+  // The last answer and the request it answers. Loading = the current request has no answer
+  // yet; the previous report stays on screen meanwhile.
+  const key = enabled && id ? `${id}|${plotKey ?? ''}` : '';
+  const [answer, setAnswer] = useState<(Omit<ReportState, 'loading'> & { key: string }) | null>(null);
 
   useEffect(() => {
-    if (!enabled || !id) {
-      setState({ report: null, loading: false, problem: null });
-      return;
-    }
+    if (!key) return;
 
     const controller = new AbortController();
     let cancelled = false;
-    setState((s) => ({ ...s, loading: true, problem: null }));
 
     (async () => {
       const result = await fetchReport(id, { plotKey, signal: controller.signal });
       if (cancelled) return;
 
       if (result.ok) {
-        setState({ report: result.report, loading: false, problem: null });
+        setAnswer({ key, report: result.report, problem: null });
         return;
       }
 
-      setState({
+      setAnswer({
+        key,
         report: null,
-        loading: false,
         problem:
           result.kind === 'not-found' || result.kind === 'not-configured'
             ? null
@@ -73,7 +68,9 @@ export function useReport(
       cancelled = true;
       controller.abort();
     };
-  }, [id, plotKey, enabled]);
+  }, [key, id, plotKey]);
 
-  return state;
+  if (!key) return { report: null, loading: false, problem: null };
+  if (answer?.key === key) return { report: answer.report, loading: false, problem: answer.problem };
+  return { report: answer?.report ?? null, loading: true, problem: null };
 }

@@ -58,6 +58,8 @@ def test_legacy_zone_output_equals_pre_library_golden(built):
     doc = _normalise(_run(built))
     knowledge = doc.pop("knowledge")
     risk = doc.pop("risk")                     # new output (risk windows); adds, changes nothing
+    for r in doc["records"]:                   # P8 (S9): sowing evidence per field; adds, changes nothing
+        assert "cues" in r.pop("sowing_evidence")
     assert doc == json.loads(GOLDEN.read_text(encoding="utf-8"))
     assert set(risk) == {"note", "fields_with_active", "active_by_agent", "by_field"}
     assert knowledge["zone_id"] == "MH-marathwada"
@@ -124,7 +126,7 @@ def rabi_library(monkeypatch):
 def _rabi_village():
     import numpy as np
     from datetime import timedelta
-    from src.models import WeatherDay
+    from src.raster.weather import WeatherDay
     from src.raster.grid import field_masks, grid_for
     from src.raster.stack import SceneStack
 

@@ -141,6 +141,7 @@ export function Field3D({ grid, legend, product, heightClass, loading }: {
   const [angle, setAngle] = useState(-Math.PI / 5);
   const [size, setSize] = useState({ w: 0, h: 0 });
   const drag = useRef<{ x: number; a: number } | null>(null);
+  const [dragging, setDragging] = useState(false);
   const [showBase, setShowBase] = useState(true);
   // 1 = the farm fills about two thirds of the view; the ground always covers the whole view.
   const [zoom, setZoom] = useState(1);
@@ -345,11 +346,11 @@ export function Field3D({ grid, legend, product, heightClass, loading }: {
   return (
     <div ref={boxRef}
          className={`relative select-none overflow-hidden bg-[radial-gradient(ellipse_at_50%_35%,#24463A_0%,#0F1D18_70%)] ${heightClass}`}
-         onPointerDown={(e) => { drag.current = { x: e.clientX, a: angle }; (e.target as HTMLElement).setPointerCapture?.(e.pointerId); }}
+         onPointerDown={(e) => { drag.current = { x: e.clientX, a: angle }; setDragging(true); (e.target as HTMLElement).setPointerCapture?.(e.pointerId); }}
          onPointerMove={(e) => { if (drag.current) setAngle(drag.current.a + (e.clientX - drag.current.x) / 140); }}
-         onPointerUp={() => { drag.current = null; }}
+         onPointerUp={() => { drag.current = null; setDragging(false); }}
          onDoubleClick={() => { setAngle(-Math.PI / 5); setZoom(1); }}
-         style={{ cursor: drag.current ? 'grabbing' : 'grab', touchAction: 'pan-y' }}>
+         style={{ cursor: dragging ? 'grabbing' : 'grab', touchAction: 'pan-y' }}>
       <canvas ref={canvasRef} className="h-full w-full" role="img"
               aria-label="3D view of the farm: each column is one satellite cell, its height and colour show the selected index" />
       {(!grid || !data?.cells.length) && (

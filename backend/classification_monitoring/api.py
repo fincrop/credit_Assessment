@@ -6,7 +6,6 @@
     POST /v1/jobs/monitor                          present-season monitoring (drawn or classified fields)
     GET  /v1/jobs/monitor/{job_id}/download
     GET  /v1/jobs/monitor/{job_id}/raster/{path}
-    POST /v1/monitor                               synchronous single-field monitoring
 """
 
 from __future__ import annotations
@@ -56,23 +55,6 @@ class JobMonitorRequest(BaseModel):
     job_id: str = Field(..., min_length=1)
     areas: List[Dict[str, Any]] = Field(default_factory=list)
     inputs: Dict[str, Any] = Field(default_factory=dict)
-
-
-class MonitorRequestBody(BaseModel):
-    """One classified parcel. Geometry is GeoJSON (Polygon or MultiPolygon)."""
-
-    geometry: Dict[str, Any]
-    crop: str = Field(..., min_length=1)
-    confidence: float = Field(0.8, ge=0.0, le=1.0)
-    season: Optional[str] = None
-    ecoregion: Optional[str] = None
-    as_of: Optional[str] = None
-    start: Optional[str] = None
-    end: Optional[str] = None
-    sowing_date: Optional[str] = None
-    sowing_source: str = "provided"
-    district_yield_t_ha: Optional[float] = None
-    peer_integrals: Optional[List[float]] = None
 
 
 @router.post("/v1/jobs/classify")
@@ -382,64 +364,3 @@ async def monitor_raster_file(
     if media is None:
         raise HTTPException(status_code=404, detail="Not found")
     return FileResponse(str(target), media_type=media)
-
-
-def _parse_monitor_day(text: Optional[str]):
-    if not text:
-        return None
-    return datetime.strptime(text[:10], "%Y-%m-%d").date()
-
-
-@router.post("/v1/monitor")
-def run_monitor(
-    body: MonitorRequestBody,
-    _: None = Depends(verify_service_key),
-) -> Dict[str, Any]:
-    """
-    Present-season monitoring for one classified field.
-
-    The browser (or a worker) sends the parcel, the crop, and the confidence.
-    The pipeline pulls Sentinel-2, Sentinel-1, Landsat, and buffer weather from
-    Earth Engine and returns the farm document. This call blocks for the
-    satellite round-trip; it does not write a job row.
-    """
-    from monitoring_package import ensure_importable
-
-    ensure_importable()
-    try:
-        from src.models import MonitorRequest
-        from src.observe import MonitorFetchError
-        from src.pipeline import run_monitoring
-    except Exception as exc:
-        raise HTTPException(status_code=503, detail=f"monitoring package unavailable: {exc}") from exc
-
-    geometry = body.geometry
-    if geometry.get("type") == "Feature":
-        geometry = geometry.get("geometry") or geometry
-    elif geometry.get("type") == "FeatureCollection":
-        features = geometry.get("features") or []
-        if not features:
-            raise HTTPException(status_code=400, detail="FeatureCollection has no features")
-        geometry = features[0].get("geometry")
-
-    request = MonitorRequest(
-        crop=body.crop,
-        geometry=geometry,
-        confidence=body.confidence,
-        season=body.season,
-        ecoregion=body.ecoregion,
-        as_of=_parse_monitor_day(body.as_of),
-        start=_parse_monitor_day(body.start),
-        end=_parse_monitor_day(body.end),
-        sowing_hint=_parse_monitor_day(body.sowing_date),
-        sowing_hint_source=body.sowing_source or "provided",
-        district_yield_t_ha=body.district_yield_t_ha,
-        peer_integrals=body.peer_integrals,
-    )
-    try:
-        document = run_monitoring(request)
-    except MonitorFetchError as exc:
-        raise HTTPException(status_code=502, detail=str(exc)) from exc
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-    return {"success": True, "monitor": document}

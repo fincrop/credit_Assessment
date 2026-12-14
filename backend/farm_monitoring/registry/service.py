@@ -286,3 +286,53 @@ def verify_parcel(parcel_id: str, store: Storage, land_cover: LandCoverCheck) ->
         raise RegistrationError("confirm the boundary before verifying land cover")
     verdicts = {k: v for k, v in parcel.verdicts.items() if k != "land_cover"}
     return store.parcels.put(_assess(parcel.model_copy(update={"verdicts": verdicts}), land_cover))
+
+
+# ------------------------------------------------------------------ boundary check review (S18)
+def decide_boundary_check(parcel_id: str, check_id: str, store: Storage, *, decision: str,
+                          decided_by: Optional[str], note: Optional[str] = None,
+                          geometry: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """A person's answer to a boundary check (decision 4.4: the check only suggests).
+
+    accepted      the suggested line (or the line the person drew instead) becomes the parcel's new
+                  boundary version; the parcel is re-assessed like a new registration (land cover
+                  must be verified again) and the next monitoring run uses it
+    rejected      the drawn line stands; the same finding is not queued again for this version
+    asked_farmer  a photo / field check is requested; nothing changes yet
+    """
+    from fi_platform.storage import BoundaryVersion
+
+    parcel = store.parcels.get(parcel_id)
+    check = store.boundary_checks.get(check_id)
+    if parcel is None or check is None or check.parcel_id != parcel_id:
+        raise KeyError(check_id)
+    if decision not in ("accepted", "rejected", "asked_farmer"):
+        raise RegistrationError(f"unknown decision {decision!r}")
+    if check.decision in ("accepted", "rejected"):
+        raise RegistrationError(f"this check was already {check.decision}")
+    out: Dict[str, Any] = {"check_id": check_id, "decision": decision}
+    if decision == "accepted":
+        new_geom = normalize_geometry(geometry) if geometry else check.suggested_geometry
+        if not new_geom:
+            raise RegistrationError("this check has no suggested boundary; draw the corrected line instead")
+        if new_geom.get("type") not in ("Polygon", "MultiPolygon"):
+            raise RegistrationError("a boundary must be a polygon")
+        if not store.boundary_versions.for_parcel(parcel_id):
+            store.boundary_versions.add(BoundaryVersion(parcel_id=parcel_id, version=parcel.boundary_version,
+                                                        geometry=parcel.geometry, area_ha=parcel.area_ha,
+                                                        source="registered"))
+        version = parcel.boundary_version + 1
+        verdicts = {k: v for k, v in parcel.verdicts.items() if k != "land_cover"}
+        verdicts["boundary"] = {"suggested": False, "confirmed_by": decided_by, "redrawn": geometry is not None,
+                                "from_check": check_id, "version": version}
+        updated = _assess(Parcel.model_validate(parcel.model_copy(update={
+            "geometry": new_geom, "boundary_version": version, "verdicts": verdicts}).model_dump()), None)
+        saved = store.parcels.put(updated)
+        store.boundary_versions.add(BoundaryVersion(
+            parcel_id=parcel_id, version=version, geometry=new_geom,
+            area_ha=(saved.verdicts.get("geometry") or {}).get("area_ha"),
+            source="redrawn" if geometry else "accepted_suggestion", check_id=check_id,
+            confirmed_by=decided_by, note=note))
+        out.update({"boundary_version": version, "parcel": saved.model_dump(mode="json")})
+    store.boundary_checks.decide(check_id, decision, decided_by, note)
+    return out

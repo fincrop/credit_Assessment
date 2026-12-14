@@ -268,7 +268,9 @@ def test_mongo_documents_use_string_ids_and_json_values():
     assert doc["_id"] == p.parcel_id and doc["declared_sowing"] == "2027-06-20"
     assert doc["geometry"]["type"] == "Polygon"
     assert set(db) == {"parcels", "parcel_state", "parcel_observations", "alerts", "ground_truth",
-                       "parcel_rasters", "village_baselines", "esg_projects", "esg_evidence"}
+                       "parcel_rasters", "village_baselines", "esg_projects", "esg_evidence",
+                       "webhooks", "webhook_deliveries",                       # WP8 (P6)
+                       "boundary_checks", "boundary_versions"}                 # S18 (P7)
 
 
 def test_storage_from_env(monkeypatch):

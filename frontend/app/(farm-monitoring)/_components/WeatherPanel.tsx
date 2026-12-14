@@ -28,8 +28,12 @@ interface EventRow {
 }
 
 /** Village weather of the season: parameter picker, its time series, and the weather events. */
-export function WeatherPanel({ weather, alerts, loading, xDomain, bands, marks }: {
+export function WeatherPanel({ weather, alerts, loading, xDomain, bands, marks, bucket, water }: {
   weather: (ParcelWeather & { events?: WeatherEvent[] }) | null;
+  /** The village bucket's capacity and crop coefficient, and where they came from (run knowledge). */
+  bucket?: { awc_mm?: number; kc?: number; scope?: string; status?: string } | null;
+  /** Water adequacy (S14) at this farm's timing, from the village water balance. */
+  water?: { wrsi_pct?: number | null; mai_4w_pct?: number | null } | null;
   alerts: ParcelAlert[];
   loading: boolean;
   /** The growth chart's date range, so weather and canopy line up on one season axis. */
@@ -38,7 +42,7 @@ export function WeatherPanel({ weather, alerts, loading, xDomain, bands, marks }
   marks?: ChartMark[];
 }) {
   const [param, setParam] = useState<Param>('rain');
-  const observed = weather?.days ?? [];
+  const observed = useMemo(() => weather?.days ?? [], [weather]);
   const lastObs = observed.length ? observed[observed.length - 1].date : undefined;
   const forecast = (weather?.forecast ?? []).filter((d) => !lastObs || d.date > lastObs);
   const all: WeatherDay[] = [...observed, ...forecast];
@@ -67,13 +71,19 @@ export function WeatherPanel({ weather, alerts, loading, xDomain, bands, marks }
         <p className="text-xs text-ink-muted">No weather yet. It arrives with the first monitoring run.</p>
       ) : (
         <div className="space-y-4">
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
             <Kpi label="Rain this season" value={t?.rain_mm != null ? `${t.rain_mm} mm` : '—'} hint={`${t?.rainy_days ?? 0} rainy days`} />
             <Kpi label="Avg max temp" value={t?.tmax_mean != null ? `${t.tmax_mean} °C` : '—'} hint={t?.hottest != null ? `hottest ${t.hottest} °C` : undefined} />
             <Kpi label="Avg min temp" value={t?.tmin_mean != null ? `${t.tmin_mean} °C` : '—'} hint="season average" />
             <Kpi label="Last 7 days rain" value={`${sum(observed.slice(-7).map((d) => d.rain_mm)).toFixed(1)} mm`} hint={lastObs ? `to ${fmtDate(lastObs, false)}` : undefined} />
-            <Kpi label="Root-zone water" value={lastSoil(observed)} hint="of capacity, latest"
+            <Kpi label="Root-zone water" value={lastSoil(observed)}
+                 hint={bucket?.awc_mm != null
+                   ? `of ${bucket.awc_mm} mm capacity · ${bucket.scope === 'default' ? 'default value, no soil map yet' : bucket.scope === 'soil_map' ? 'village soil map' : bucket.scope}`
+                   : 'of capacity, latest'}
                  tone={soilLow(observed) ? 'warn' : undefined} />
+            <Kpi label="Water adequacy" value={water?.wrsi_pct != null ? `${Math.round(water.wrsi_pct)} %` : '—'}
+                 hint={water?.mai_4w_pct != null ? `since sowing · last 4 weeks ${Math.round(water.mai_4w_pct)} %` : 'since sowing (WRSI)'}
+                 tone={water?.mai_4w_pct != null && water.mai_4w_pct <= 50 ? 'bad' : water?.mai_4w_pct != null && water.mai_4w_pct <= 75 ? 'warn' : undefined} />
             <Kpi label="Weather events" value={String(events.length)} hint={severe.length ? `${severe.length} severe` : 'none severe'}
                  dot={severe.length ? '#D55E00' : events.length ? '#E69F00' : '#009E73'} />
           </div>

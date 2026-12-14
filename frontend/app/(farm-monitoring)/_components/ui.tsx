@@ -58,10 +58,10 @@ export function latestScored(looks: StressLook[]): StressLook | undefined {
   return [...looks].reverse().find((l) => l.class && SCORED.includes(l.class));
 }
 
-/** Canopy nitrogen from red-edge z against comparable fields. */
+/** Red-edge chlorophyll z against comparable fields. A canopy signal, never a nitrogen diagnosis. */
 export function nutrientStatus(z: number | null | undefined): { label: string; color: string; text: string; tone: Tone } | null {
   if (z == null) return null;
-  if (z >= -1) return { label: 'Adequate', color: '#2E8B57', tone: 'ok', text: 'Canopy nitrogen is in line with comparable fields.' };
+  if (z >= -1) return { label: 'Adequate', color: '#2E8B57', tone: 'ok', text: 'Red-edge chlorophyll is in line with comparable fields.' };
   if (z >= -1.5) return { label: 'Below similar fields', color: '#E07B24', tone: 'warn', text: 'Red-edge chlorophyll is lower than similar fields.' };
   return { label: 'Low', color: '#C2410C', tone: 'bad', text: 'Red-edge chlorophyll is clearly lower than similar fields.' };
 }

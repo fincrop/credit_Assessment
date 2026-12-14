@@ -319,10 +319,13 @@ export function BarChart({
   const sx = (iso: string) => PAD.l + ((dayNum(iso) - x0) / (x1 - x0 + 1)) * span;
   const sy = (v: number) => PAD.t + (1 - v / y1) * (H - PAD.t - PAD.b);
 
-  let running = 0;
   const totals = points
     .filter((p) => !forecastFrom || p.x <= forecastFrom)
-    .map((p) => ({ x: p.x, y: (running += p.y ?? 0) }));
+    .reduce<{ x: string; y: number }[]>((acc, p) => {
+      acc.push({ x: p.x, y: (acc.length ? acc[acc.length - 1].y : 0) + (p.y ?? 0) });
+      return acc;
+    }, []);
+  const running = totals.length ? totals[totals.length - 1].y : 0;
   const cMax = Math.max(running, 1) * 1.05;
   const cy = (v: number) => PAD.t + (1 - v / cMax) * (H - PAD.t - PAD.b);
   const hp = hover ? points.find((p) => p.x === hover) : null;

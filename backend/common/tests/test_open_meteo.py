@@ -103,8 +103,7 @@ def test_engine_gap_fill_only_touches_what_is_missing():
     from monitoring_package import ensure_importable
 
     ensure_importable()
-    from src.models import WeatherDay
-    from src.observe import _merge_open_meteo
+    from src.raster.weather import WeatherDay, _merge_open_meteo
 
     d1, d2, d3 = date(2026, 11, 1), date(2026, 11, 2), date(2026, 11, 3)
     days = {d1: WeatherDay(date=d1, rain_p50=4.0, tmax=33.0, vpd=0.9), d2: WeatherDay(date=d2)}

@@ -320,20 +320,34 @@ def summarise(records: list[dict]) -> dict:
 
 
 def water_balance(rain: dict[date, float], et0: dict[date, float], start: date, end: date,
-                  awc_mm: float = 150.0, kc: float = 0.8) -> dict[date, float]:
+                  *, awc_mm: float, kc: float) -> dict[date, float]:
     """Village root-zone bucket as a fraction of available water capacity.
 
-    Village-level by construction (CHIRPS 5 km, ERA5-Land 9 km). The default
-    AWC of 150 mm is a Deccan vertisol root-zone figure; pass the soil-map value
-    when one is available.
+    Village-level by construction (CHIRPS 5 km, ERA5-Land 9 km). ``awc_mm`` and
+    ``kc`` are place knowledge (fi_core.knowledge.water_balance, read through
+    EngineKnowledge.water_balance); no region's figure lives in this function.
     """
+    return {d: f["frac"] for d, f in water_balance_fluxes(rain, et0, start, end, awc_mm=awc_mm, kc=kc).items()}
+
+
+def water_balance_fluxes(rain: dict[date, float], et0: dict[date, float], start: date, end: date,
+                         *, awc_mm: float, kc: float) -> dict[date, dict]:
+    """The same village bucket, day by day: {frac, aet, demand} (S14).
+
+    ``frac`` is root-zone water as a share of capacity (what water_balance returns); ``aet`` is
+    the water the bucket actually gave up that day (mm); ``demand`` is kc x ET0 (mm). Moisture
+    adequacy and WRSI are sums of aet over sums of demand."""
     out = {}
     store = awc_mm * 0.5
     d = start
     while d <= end:
         store += float(rain.get(d, 0.0) or 0.0)
-        store -= kc * float(et0.get(d, 4.0) or 0.0) * min(1.0, store / (0.5 * awc_mm) if awc_mm else 1.0)
+        e0 = float(et0.get(d, 4.0) or 0.0)
+        draw = kc * e0 * min(1.0, store / (0.5 * awc_mm) if awc_mm else 1.0)
+        before = store
+        store -= draw
+        aet = before - max(store, 0.0)
         store = min(max(store, 0.0), awc_mm)
-        out[d] = store / awc_mm if awc_mm else 0.0
+        out[d] = {"frac": store / awc_mm if awc_mm else 0.0, "aet": aet, "demand": kc * e0}
         d += timedelta(days=1)
     return out

@@ -52,6 +52,7 @@ export default function EsgProjectsPage() {
   }, []);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loads from the API when the page opens: syncing with the server is what this effect is for
     if (user) void load();
   }, [user, load]);
 

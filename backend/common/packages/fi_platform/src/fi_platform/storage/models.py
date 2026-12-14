@@ -27,7 +27,9 @@ SowingType = Literal["direct_sowing", "transplanting", "ratoon"]
 ObservationKind = Literal["declared_crop", "sowing_date", "photo", "yield", "loss"]
 ReviewStatus = Literal["pending", "accepted", "rejected"]
 AlertType = Literal["stage_change", "pest_risk_window", "disease_risk_window", "heavy_rain",
-                    "heat", "dry_spell", "stress_detected"]
+                    "heat", "dry_spell", "stress_detected",
+                    # Stage-aware heat / cold windows from crop rules (S5): weather at a sensitive stage.
+                    "heat_stress_window", "cold_stress_window"]
 Severity = Literal["low", "moderate", "high"]
 
 
@@ -99,6 +101,8 @@ class Parcel(_Model):
     # active: monitored. pending_boundary: a pin or suggested outline awaiting a human.
     # rejected: failed viability or land cover (kept so a repeated request gets the same answer).
     status: Literal["active", "pending_boundary", "rejected", "retired"] = "active"
+    # S18: the boundary version in use (1 = as registered); a person-accepted correction raises it.
+    boundary_version: int = 1
     verdicts: dict = Field(default_factory=dict)       # viability, land_cover, pixel_budget, lgd
     # Who may see the parcel inside a tenant: the client organisation and the console login that
     # registered it. An organisation head sees all of the organisation's parcels, a field executive
@@ -166,6 +170,14 @@ class ParcelSeasonState(_Model):
     yield_estimate: dict = Field(default_factory=dict)  # relative index; t/ha only with a district figure
     versions: dict = Field(default_factory=dict)       # model, extractor, knowledge hash
     knowledge: dict = Field(default_factory=dict)      # which level answered (readiness, matched_by)
+    # Thermal time (S6): growing degree days since sowing, the base temperature and the stage
+    # clock the crop's pack uses ("das" or "gdd"). Village temperature; context for the stage.
+    phenology_clock: dict = Field(default_factory=dict)
+    # Water adequacy (S14): WRSI since sowing and MAI over 4 weeks from the village water balance,
+    # with the soil capacity used and where it came from (soil map or default).
+    water: dict = Field(default_factory=dict)
+    # Boundary check (S18): status, review stage and pixels used, from this run's check of the line.
+    boundary: dict = Field(default_factory=dict)
     created_at: datetime = Field(default_factory=utcnow)
 
     @model_validator(mode="after")
@@ -310,6 +322,11 @@ class VillageBaseline(_Model):
     cohort: dict = Field(default_factory=dict)      # per crop: n, sowing p10/p50/p90, stage and stress counts
     risk_summary: dict = Field(default_factory=dict)
     knowledge: dict = Field(default_factory=dict)
+    # Drought panel (S3 + S13): separate indicators with their own status; no combined score.
+    drought: dict = Field(default_factory=dict)
+    # D-2: one row per member parcel (org_id, registered_by, crop, sowing, stage, stress, active
+    # risk agents). The API rebuilds the cohort from the rows the caller may see; never served raw.
+    members: list[dict] = Field(default_factory=list)
     created_at: datetime = Field(default_factory=utcnow)
 
     @model_validator(mode="after")
@@ -390,3 +407,114 @@ class EvidenceItem(_Model):
     superseded: bool = False                                  # a re-run of the same check replaces it
     created_at: datetime = Field(default_factory=utcnow)
     updated_at: datetime = Field(default_factory=utcnow)
+
+
+
+# ------------------------------------------------------------------ webhooks (WP8)
+DeliveryStatus = Literal["pending", "delivered", "failed"]
+
+
+class WebhookSubscription(_Model):
+    """A client endpoint that receives signed events (``alert.created``) for one tenant.
+
+    The secret signs every delivery (HMAC-SHA256); it is returned once, at creation,
+    and never again. Only events created after the subscription are sent to it."""
+    webhook_id: str = Field(default_factory=lambda: new_id("whk"))
+    tenant: str = "default"
+    url: str
+    secret: str = Field(min_length=16)
+    events: list[str] = Field(default_factory=lambda: ["alert.created"])
+    active: bool = True
+    description: Optional[str] = None
+    created_by: Optional[str] = None
+    created_at: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow)
+
+
+class WebhookDelivery(_Model):
+    """One event to one subscription: idempotent on (webhook_id, event_id)."""
+    delivery_id: str = ""
+    webhook_id: str
+    tenant: str = "default"
+    event_id: str
+    event_type: str = "alert.created"
+    parcel_id: Optional[str] = None
+    status: DeliveryStatus = "pending"
+    attempts: int = 0
+    last_status_code: Optional[int] = None
+    last_error: Optional[str] = None
+    delivered_at: Optional[datetime] = None
+    created_at: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow)
+
+    @model_validator(mode="after")
+    def _key(self):
+        if not self.delivery_id:
+            object.__setattr__(self, "delivery_id", stable_id("whd", self.webhook_id, self.event_id))
+        return self
+
+
+
+# ------------------------------------------------------------------ boundary check (S18)
+BoundaryDecision = Literal["accepted", "rejected", "asked_farmer"]
+
+
+class BoundaryCheck(_Model):
+    """One run's pixel-level check of one boundary (fi_core.boundary). Never changes the boundary:
+    a ``suggested`` check waits for a person to accept, reject or ask the farmer."""
+    check_id: str = ""
+    tenant: str = "default"
+    parcel_id: Optional[str] = None               # registered parcel, or None for a job field
+    subject_kind: Literal["parcel", "job_field"] = "parcel"
+    subject_id: str                                # parcel_id, or "<job_id>:<field_id>"
+    run_id: str
+    as_of: date
+    season: Optional[str] = None
+    year: Optional[int] = None
+    status: str                                    # consistent / mixed_sowing / foreign_area / ...
+    reason: str = ""
+    # provisional: first time this status is seen; suggested: two runs in a row agree (review queue);
+    # none: consistent or not assessable.
+    review_stage: Literal["none", "provisional", "suggested"] = "none"
+    shares: dict = Field(default_factory=dict)
+    effective_pixels: int = 0
+    inside_pixels: int = 0
+    extension_pixels: int = 0
+    shift_m: Optional[list] = None
+    zones: list = Field(default_factory=list)
+    suggested_geometry: Optional[dict] = None
+    groups: Optional[dict] = None                  # FeatureCollection of pixel groups (display)
+    pixel_class: Optional[str] = None
+    boundary_version: int = 1
+    method_version: str = ""
+    decision: Optional[BoundaryDecision] = None
+    decided_by: Optional[str] = None
+    decided_at: Optional[datetime] = None
+    decision_note: Optional[str] = None
+    created_at: datetime = Field(default_factory=utcnow)
+
+    @model_validator(mode="after")
+    def _key(self):
+        if not self.check_id:
+            object.__setattr__(self, "check_id", stable_id("bcx", self.subject_id, self.run_id))
+        return self
+
+
+class BoundaryVersion(_Model):
+    """A parcel's boundary history: v1 as registered, then each person-accepted correction."""
+    version_id: str = ""
+    parcel_id: str
+    version: int
+    geometry: dict
+    area_ha: Optional[float] = None
+    source: Literal["registered", "accepted_suggestion", "redrawn"] = "registered"
+    check_id: Optional[str] = None
+    confirmed_by: Optional[str] = None
+    note: Optional[str] = None
+    created_at: datetime = Field(default_factory=utcnow)
+
+    @model_validator(mode="after")
+    def _key(self):
+        if not self.version_id:
+            object.__setattr__(self, "version_id", stable_id("bvr", self.parcel_id, str(self.version)))
+        return self

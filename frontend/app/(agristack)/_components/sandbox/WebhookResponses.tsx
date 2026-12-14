@@ -3,6 +3,29 @@
 import { useState, useEffect } from 'react';
 import { ingestFarmerData } from '../../../lib/assessmentClient';
 
+/** The parts of an AgriStack on-seek payload this view reads (fields are as AgriStack sends them). */
+type Position = number[];
+interface PlotGeometry {
+    type?: string;
+    coordinates?: Position[][] | Position[][][];
+}
+interface LandRecord {
+    farm_id?: string;
+    survey_number?: string;
+    owner_extent?: string | number;
+    area_unit?: string;
+    owner_name_ror?: string;
+    joint_owners?: { owner_name_ror?: string }[];
+    plot_geometry?: PlotGeometry | null;
+}
+interface RegRecords {
+    FarmerData?: Record<string, unknown>;
+    land_data?: LandRecord[];
+}
+interface SeekBody {
+    message?: { search_response?: { data?: { reg_records?: RegRecords } }[] };
+}
+
 interface WebhookResponse {
     _id: string;
     source: string;
@@ -60,38 +83,38 @@ export default function WebhookResponses({ onFarmersSaved }: Props) {
     const [saveMsg, setSaveMsg] = useState<{ id: string; ok: boolean; text: string } | null>(null);
 
     // Helper to safely extract AgriStack Croparea Data
-    const getFarmerPayload = (body: any) => {
+    const getFarmerPayload = (body: unknown): RegRecords | null => {
         try {
-            const regRecords = body?.message?.search_response?.[0]?.data?.reg_records;
+            const regRecords = (body as SeekBody | null)?.message?.search_response?.[0]?.data?.reg_records;
             if (regRecords && (regRecords.FarmerData || regRecords.land_data)) {
                 return regRecords;
             }
             return null;
-        } catch (e) {
+        } catch {
             return null;
         }
     };
 
     // Helper to extract WKT specifically
-    const convertGeoJSONToWKT = (geometry: any) => {
+    const convertGeoJSONToWKT = (geometry: PlotGeometry | null | undefined) => {
         if (!geometry || !geometry.type || !geometry.coordinates) return null;
         
         try {
             if (geometry.type === 'Polygon') {
-                const rings = geometry.coordinates.map((ring: any[]) => {
+                const rings = (geometry.coordinates as Position[][]).map((ring) => {
                     return `(${ring.map(coord => `${coord[0]} ${coord[1]}`).join(', ')})`;
                 });
                 return `POLYGON (${rings.join(', ')})`;
             } else if (geometry.type === 'MultiPolygon') {
-                 const polygons = geometry.coordinates.map((polygon: any[]) => {
-                     const rings = polygon.map((ring: any[]) => {
-                         return `(${ring.map((coord: any[]) => `${coord[0]} ${coord[1]}`).join(', ')})`;
+                 const polygons = (geometry.coordinates as Position[][][]).map((polygon) => {
+                     const rings = polygon.map((ring) => {
+                         return `(${ring.map((coord) => `${coord[0]} ${coord[1]}`).join(', ')})`;
                      });
                      return `(${rings.join(', ')})`;
                  });
                  return `MULTIPOLYGON (${polygons.join(', ')})`;
             }
-        } catch(e) {
+        } catch {
              return null;
         }
         return null;
@@ -118,6 +141,7 @@ export default function WebhookResponses({ onFarmersSaved }: Props) {
     };
 
     useEffect(() => {
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- loads from the API when the page opens: syncing with the server is what this effect is for
         fetchResponses();
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [selectedType, page]);
@@ -450,9 +474,9 @@ export default function WebhookResponses({ onFarmersSaved }: Props) {
                                                                     </tr>
                                                                 </thead>
                                                                 <tbody>
-                                                                    {payload.land_data.map((land: any, idx: number) => {
+                                                                    {payload.land_data.map((land: LandRecord, idx: number) => {
                                                                         const owners = land.joint_owners && Array.isArray(land.joint_owners) 
-                                                                            ? land.joint_owners.map((o: any) => o.owner_name_ror).join(', ') 
+                                                                            ? land.joint_owners.map((o) => o.owner_name_ror).join(', ') 
                                                                             : land.owner_name_ror || '-';
                                                                             
                                                                         const wkt = convertGeoJSONToWKT(land.plot_geometry);

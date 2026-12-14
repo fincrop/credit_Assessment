@@ -133,6 +133,22 @@ def _tenure_of(farm: Dict) -> str:
     return "—"
 
 
+def _cvi_version(assessment: Dict) -> Optional[str]:
+    """The vigour CVI method the cycles were scored with (e.g. cvi_green_v2), from the season
+    details of the holding or of its plots; None for runs scored before the version was stamped."""
+    sources = [assessment.get("performance_analysis") or {}]
+    for f in assessment.get("farm_assessments") or []:
+        if isinstance(f, dict):
+            sources.append(((f.get("detail") or {}).get("performance_analysis")) or {})
+    for pa in sources:
+        for season in pa.get("seasonal_performance") or []:
+            for key in ("health_detail", "yield_detail"):
+                version = (season.get(key) or {}).get("cvi_version")
+                if version:
+                    return str(version)
+    return None
+
+
 def _parcels(assessment: Dict) -> List[Dict]:
     farms = assessment.get("farm_assessments") or []
     out: List[Dict] = []
@@ -382,6 +398,7 @@ def build_report_payload(
         "methodology": {
             "pipeline_version": assessment.get("pipeline_version"),
             "index_version": assessment.get("index_version"),
+            "vigour_cvi_version": _cvi_version(assessment),
             "signal_version": (assessment.get("signal_quality_summary") or {}).get(
                 "signal_version"
             ),

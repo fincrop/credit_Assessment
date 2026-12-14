@@ -102,8 +102,12 @@ export function CircleCompare() {
   const [groups, setGroups] = useState<Group[]>([]);
   const [groupId, setGroupId] = useState('');
   const [data, setData] = useState<{ group: Group; rcs: RcSummary[] } | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(true);
+  const [listDone, setListDone] = useState(false);
+  const [listError, setListError] = useState<string | null>(null);
+  // The comparison that last answered, and its error: busy until it is the chosen circle's.
+  const [answered, setAnswered] = useState<{ key: string; error: string | null } | null>(null);
+  const busy = !listDone || (!!groupId && answered?.key !== groupId);
+  const error = listError ?? (answered?.key === groupId ? answered.error : null);
 
   useEffect(() => {
     let cancelled = false;
@@ -115,12 +119,12 @@ export function CircleCompare() {
         const list = (body.groups || []) as Group[];
         setGroups(list);
         setGroupId((cur) => cur || list[0]?.id || '');
-        if (!list.length) setBusy(false);
+        setListDone(true);
       })
       .catch((e) => {
         if (!cancelled) {
-          setError(e instanceof Error ? e.message : 'Could not load the circles');
-          setBusy(false);
+          setListError(e instanceof Error ? e.message : 'Could not load the circles');
+          setListDone(true);
         }
       });
     return () => {
@@ -131,16 +135,16 @@ export function CircleCompare() {
   useEffect(() => {
     if (!groupId) return;
     let cancelled = false;
-    setBusy(true);
-    setError(null);
     fetch(`/api/clusters?group=${encodeURIComponent(groupId)}`, { credentials: 'include' })
       .then(async (res) => {
         const body = await res.json();
         if (!res.ok) throw new Error(body.error || 'Could not load the comparison');
-        if (!cancelled) setData(body);
+        if (!cancelled) {
+          setData(body);
+          setAnswered({ key: groupId, error: null });
+        }
       })
-      .catch((e) => !cancelled && setError(e instanceof Error ? e.message : 'Could not load the comparison'))
-      .finally(() => !cancelled && setBusy(false));
+      .catch((e) => !cancelled && setAnswered({ key: groupId, error: e instanceof Error ? e.message : 'Could not load the comparison' }));
     return () => {
       cancelled = true;
     };

@@ -149,7 +149,10 @@ export default function MonitoringPage() {
     }
   }, []);
 
-  const poll = useCallback(async (jobId: string) => {
+  // One status check; on a running job it schedules the next one (an inner function, so the
+  // callback never reads itself before it is declared).
+  const poll = useCallback((jobId: string) => {
+    const tick = async (): Promise<void> => {
     try {
       const res = await fetch(`/api/monitoring/status/${jobId}`, { credentials: 'include' });
       const data = await res.json();
@@ -168,10 +171,12 @@ export default function MonitoringPage() {
         setError(data.error || 'Monitoring failed.');
         return;
       }
-      pollRef.current = setTimeout(() => void poll(jobId), 3000);
+      pollRef.current = setTimeout(() => void tick(), 3000);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Lost contact with the job.');
     }
+    };
+    return tick();
   }, [loadHistory]);
 
   const openJob = useCallback(async (item: MonitorHistoryItem) => {
@@ -237,7 +242,7 @@ export default function MonitoringPage() {
     };
   }, [user, loadHistory, openJob]);
 
-  const useClassifiedField = async (jobId: string) => {
+  const loadClassifiedFields = async (jobId: string) => {
     setError(null);
     const res = await fetch(`/api/classification/result/${jobId}`, { credentials: 'include' });
     const payload = await res.json();
@@ -456,7 +461,7 @@ export default function MonitoringPage() {
                     className="w-full rounded-lg border border-rule bg-white px-2 py-2 text-sm"
                     defaultValue=""
                     onChange={(e) => {
-                      if (e.target.value) void useClassifiedField(e.target.value);
+                      if (e.target.value) void loadClassifiedFields(e.target.value);
                     }}
                   >
                     <option value="">Select a completed classification…</option>

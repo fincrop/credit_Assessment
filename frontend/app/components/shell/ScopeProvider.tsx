@@ -59,6 +59,7 @@ export function ScopeProvider({ children }: { children: React.ReactNode }) {
       const raw = window.localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const saved = JSON.parse(raw) as { state?: Place | null; district?: Place | null; season?: string };
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- reads browser storage after hydration; reading it while rendering would not match the server render
         setStateRaw(saved.state ?? null);
         setDistrict(saved.district ?? null);
         const s = parseSeason(saved.season);
@@ -112,7 +113,7 @@ export function ScopeProvider({ children }: { children: React.ReactNode }) {
       setSeasonCounts,
       label: district && state ? `${state.name} › ${district.name}` : state ? state.name : 'All locations',
     }),
-    [state, district, season, setState, inScope, inSeason, seasonCounts]
+    [state, district, season, setState, inScope, inSeason, seasonCounts, setSeasonCounts]
   );
 
   return <ScopeContext.Provider value={value}>{children}</ScopeContext.Provider>;

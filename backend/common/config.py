@@ -621,6 +621,20 @@ class PipelineConfig:
     VIGOR_NO_EVIDENCE_SCORE = 25.0
     STABILITY_NO_EVIDENCE_SCORE = 25.0
 
+    # Composite vegetation index (CVI) for vigour and yield potential (P2 / S11, Dec 2026).
+    # Greenness only: canopy water (NDMI, carried as LSWI) is scored once, through the
+    # stability pillar's water-stress events, so a dry spell no longer lowers two pillars.
+    # The NDVI:EVI balance of the old CVI (0.5 : 0.3) is kept. The greenness composite is put
+    # on the old CVI scale (offset + scale, matched on mean and spread over 93,350 clear
+    # Sentinel-2 scenes of 6,566 0.25 ha parcels in 114 cached villages; r = 0.996), so every
+    # absolute CVI threshold (peak 0.75, mean 0.55, active 0.30, arc and yield tiers) keeps
+    # its meaning. Measured shift: health median unchanged (61.1), p10/p90 -1.7/+1.8 points.
+    CVI_VERSION = "cvi_green_v2"
+    CVI_NDVI_WEIGHT = 0.625
+    CVI_EVI_WEIGHT = 0.375
+    CVI_SCALE = 0.9262
+    CVI_OFFSET = -0.0324
+
     LANDCOVER_USE_EXTERNAL_LULC = False
     LANDCOVER_EXTERNAL_LULC_SOURCE = None
     LANDCOVER_EXTERNAL_LULC_ACCURACY = None   # {"cropland_producers": .., "region": ..}

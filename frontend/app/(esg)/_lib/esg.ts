@@ -76,6 +76,8 @@ export interface PlotRow {
   geometry?: GeoJSON.Geometry | null;
   risk: Risk | null;
   checks: Record<string, CheckCell>;
+  /** S18: the plot's latest boundary check (a wrong boundary weakens every check on it). */
+  boundary?: { status: string; review_stage?: string; as_of?: string; decision?: string | null; boundary_version?: number } | null;
 }
 
 export interface ProjectDetail extends EsgProjectSummary {

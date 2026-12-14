@@ -2,7 +2,7 @@
  * Risk-index formatting helpers — one place for labels, polarity, gate, yield basis.
  */
 
-import type { ReasonPolarity } from '../../types/assessment';
+import type { AssessmentPayload, ReasonPolarity } from '../../types/assessment';
 
 export const DEFAULT_SUBINDEX_WEIGHTS: Record<string, number> = {
   landuse: 30,
@@ -18,6 +18,41 @@ export const SUBINDEX_LABELS: Record<string, string> = {
   weather: 'Weather resilience / exposure',
   data_confidence: 'Data confidence (gate)',
 };
+
+/** What each pillar is measured from (S11: canopy water counts once, in stability). */
+export const SUBINDEX_SOURCES: Record<string, string> = {
+  landuse: 'Cultivated seasons, cropping intensity and land cover',
+  vigor: 'Canopy greenness (NDVI, EVI) and the yield potential it implies',
+  stability: 'Drops in greenness and in canopy water (NDMI) between passes; consistency across years',
+  weather: 'Past weather stress and exposure to adverse weather',
+  data_confidence: 'How much of the season the satellites actually saw',
+};
+
+export function subIndexSource(key: string): string {
+  return SUBINDEX_SOURCES[key] || '';
+}
+
+/** Plain wording for the vigour CVI method a run used. */
+export function cviMethodLabel(version: string | null | undefined): string {
+  if (version === 'cvi_green_v2') return 'Greenness only (NDVI, EVI) · cvi_green_v2';
+  if (version) return version;
+  return 'Earlier method (vigour also included canopy water)';
+}
+
+/** The vigour CVI version in an assessment payload: holding seasons first, then each plot's seasons. */
+export function cviVersionOfPayload(
+  data: Pick<AssessmentPayload, 'performance_analysis' | 'farm_assessments'> | null | undefined,
+): string | null {
+  if (!data) return null;
+  const pas = [data.performance_analysis, ...(data.farm_assessments || []).map((f) => f?.detail?.performance_analysis)];
+  for (const pa of pas) {
+    for (const s of pa?.seasonal_performance || []) {
+      const v = s?.health_detail?.cvi_version ?? s?.yield_detail?.cvi_version;
+      if (typeof v === 'string' && v) return v;
+    }
+  }
+  return null;
+}
 
 export const SUBSTANTIVE_SUBINDEX_KEYS = [
   'landuse',

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 
@@ -203,8 +203,12 @@ export default function PlotBoundaryMapInner({
   const multiRef = useRef(false);
   const selectedKeyRef = useRef(selectedPlotKey);
   const onSelectRef = useRef(onSelectPlot);
-  selectedKeyRef.current = selectedPlotKey;
-  onSelectRef.current = onSelectPlot;
+  useLayoutEffect(() => {
+    selectedKeyRef.current = selectedPlotKey;
+    onSelectRef.current = onSelectPlot;
+  });
+  // A portfolio map: more than one parcel (the draw effect keeps multiRef in step for Leaflet).
+  const isMulti = Boolean(plots && plots.length > 1);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -534,7 +538,7 @@ export default function PlotBoundaryMapInner({
       {/* Scrubber. Absent when there is nothing to scrub, or when the tint
           would be misleading — a portfolio map (many parcels, one value) or a
           substituted footprint (the polygon is not what was measured). */}
-      {activeBin && !multiRef.current && !measuredFootprint?.substituted && (
+      {activeBin && !isMulti && !measuredFootprint?.substituted && (
         <div className="absolute z-[600] bottom-3 left-3 right-3 sm:right-auto sm:w-[280px] rounded-lg border border-rule bg-paper-raised/95 px-3 py-2">
           <div className="flex items-baseline justify-between gap-2">
             <span className="text-[10px] font-bold uppercase tracking-wider text-ink-muted">

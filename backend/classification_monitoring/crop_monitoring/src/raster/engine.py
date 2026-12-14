@@ -24,7 +24,6 @@ from typing import Callable, Optional
 
 import numpy as np
 
-from src.library import get_prior, stage_name
 from src.raster import indices as ix
 from src.raster import knowledge as kn
 from src.raster import phenology as ph
@@ -81,6 +80,15 @@ class VillageRequest:
     name: str = ""
     lineage: dict = field(default_factory=dict)
     village_normal: bool = False     # 2019-2025 village normal (extra Earth Engine reductions)
+    # P5 (S2): village soil water capacity from the soil map (OpenLandMap texture + Saxton & Rawls),
+    # cached per village; replaces the bucket's default AWC when sane. Off by default (parity).
+    soil_map: bool = False
+    # P5 (S3 + S13): village drought panel (rain deviation, SPI-1/3, dry spell, VCI, soil water, MAI);
+    # one CHIRPS pull per village and as-of date, cached. Off by default (parity).
+    drought_panel: bool = False
+    # P7 (S18): pixel-level boundary check per field (fi_core.boundary) on the Sentinel-2 stack the
+    # run already holds; adds records[].boundary_check. Off by default (parity).
+    boundary_check: bool = False
     curves: Optional[dict] = None    # reference curves; default: the Knowledge Library's for the zone
     window_start: Optional[date] = None   # first imagery day; None uses the season start
     # Knowledge Library zone (e.g. "GJ-north-saurashtra"). None = the legacy
@@ -185,10 +193,10 @@ def _radar_fields(s1: Optional[SceneStack], lab: np.ndarray, n: int):
 
     Orbits are merged: the cross-ratio (VH - VV) that the bare / canopy
     signatures rely on cancels most of the incidence-angle difference.
-    Returns (dates, vh (R, N), vv (R, N)).
+    Returns (dates, vh (R, N), vv (R, N), tracks); a track is "<pass> <relative orbit>".
     """
     if s1 is None or not s1.n:
-        return [], np.zeros((0, n), np.float32), np.zeros((0, n), np.float32)
+        return [], np.zeros((0, n), np.float32), np.zeros((0, n), np.float32), []
     flat = lab.ravel()
     out_vh, out_vv = [], []
     for t in range(s1.n):
@@ -203,7 +211,9 @@ def _radar_fields(s1: Optional[SceneStack], lab: np.ndarray, n: int):
         out_vh.append(row[0])
         out_vv.append(row[1])
     order = sorted(range(s1.n), key=lambda i: s1.dates[i])
-    return ([s1.dates[i] for i in order], np.stack(out_vh)[order], np.stack(out_vv)[order])
+    meta = s1.meta or [{}] * s1.n
+    tracks = [f"{(meta[i] or {}).get('pass', '?')} {(meta[i] or {}).get('relative_orbit', '?')}" for i in order]
+    return ([s1.dates[i] for i in order], np.stack(out_vh)[order], np.stack(out_vv)[order], tracks)
 
 
 def _stage(crop: str, das: Optional[int], stretch: float, curve: rf.CropCurve, harvested: bool,
@@ -217,7 +227,7 @@ def _stage(crop: str, das: Optional[int], stretch: float, curve: rf.CropCurve, h
         return "pre-sowing"
     tau = min(das / max((season_length or curve.season_days) * stretch, 1.0), 1.0)
     if bands is None:
-        return stage_name(get_prior(crop), tau)
+        return kn.fallback_stage(crop, tau)
     if tau <= 0:
         return "pre-emergence"
     for lo, hi, name in bands:
@@ -226,8 +236,36 @@ def _stage(crop: str, das: Optional[int], stretch: float, curve: rf.CropCurve, h
     return bands[-1][2]
 
 
+def _tmean_by_day(weather) -> dict:
+    """Daily mean temperature (Tmax + Tmin) / 2 by date, for growing degree days."""
+    out = {}
+    for w in weather or ():
+        if w.tmax is not None and w.tmin is not None and np.isfinite(w.tmax) and np.isfinite(w.tmin):
+            out[w.date] = (float(w.tmax) + float(w.tmin)) / 2.0
+    return out
+
+
+GDD_MAX_MISSING = 0.10     # share of days without temperature before the GDD clock gives up
+
+
+def gdd_since(tmean_by_day: dict, base: float, sow: date, day: date) -> Optional[float]:
+    """Growing degree days from sowing to ``day`` (sum of max(0, Tmean - base)), or None when
+    more than GDD_MAX_MISSING of the days have no temperature."""
+    n = (day - sow).days
+    if n < 0:
+        return None
+    total, missing = 0.0, 0
+    for k in range(n + 1):
+        t = tmean_by_day.get(sow + timedelta(days=k))
+        if t is None:
+            missing += 1
+        else:
+            total += max(0.0, t - base)
+    return None if missing > GDD_MAX_MISSING * (n + 1) else total
+
+
 def _crop_stage(kb: kn.EngineKnowledge, crop: str, sow: Optional[date], day: date, stretch: float,
-                curve: rf.CropCurve, harvested: bool) -> str:
+                curve: rf.CropCurve, harvested: bool, tmean_by_day: Optional[dict] = None) -> str:
     """The crop's stage on ``day``.
 
     Agronomic stages follow the crop's own clock (the pack's ``das_bands``, scaled
@@ -251,6 +289,16 @@ def _crop_stage(kb: kn.EngineKnowledge, crop: str, sow: Optional[date], day: dat
             return "picking"
     elif harvested:
         return "harvested"
+    # S6: a pack may put the crop on a thermal clock (stages.clock = gdd with gdd_bands).
+    # Without enough temperature days it falls back to the day-count bands below.
+    if tmean_by_day and kb.stage_clock(crop) == "gdd" and kb.base_temp(crop) is not None:
+        g = gdd_since(tmean_by_day, kb.base_temp(crop), sow, day)
+        gbands = kb.gdd_bands(crop)
+        if g is not None and gbands:
+            for lo, hi, name in gbands:
+                if lo <= g < hi:
+                    return name
+            return gbands[-1][2]
     bands = kb.stage_das_bands(crop)
     if bands:
         eff = das / max(stretch, 0.5)
@@ -275,6 +323,33 @@ def _expected_senescence_das(kb: kn.EngineKnowledge, crop: str) -> Optional[int]
 
 
 RECORD_RISE_MIN = 0.25   # NDVI rise from the declared sowing to the peak that shows a crop cycle
+
+
+def _sowing_evidence(cues: list, blind, radar_ev: Optional[dict], onset, curve, irrigated: bool) -> dict:
+    """What the satellite and rain said about sowing, kept even when a farm record sets the date
+    (S9): every cue with its implied sowing date and spread, the satellite-only estimate, and the
+    radar looks per orbit track. Shown in the console's sowing popover and used by the radar check."""
+    iso = lambda d: d.isoformat() if d else None  # noqa: E731
+    used = set(blind.sources or [])
+    out = {
+        "onset": {"date": iso(onset.date), "note": onset.note},
+        "regime": "irrigated_evidence" if irrigated else "rainfed",
+        "cues": [{"family": c.family, "sowing": iso(c.date), "sigma_days": round(float(c.sigma), 1),
+                  "used": c.family in used, "detail": c.detail} for c in cues],
+        "satellite_only": blind.to_dict(),
+        "radar": None,
+    }
+    if radar_ev is not None:
+        lag = sw.radar_lag(curve)
+        out["radar"] = {
+            "looks": radar_ev["looks"], "median_revisit_days": radar_ev["median_revisit_days"],
+            "emergence": iso(radar_ev["date"]), "previous_look": iso(radar_ev["previous_look"]),
+            "crossing": iso(radar_ev.get("crossing")),
+            "gap_days": radar_ev["gap_days"], "lag_days": lag,
+            "tracks": [{"track": t["track"], "looks": t["looks"], "emergence": iso(t["emergence"])}
+                       for t in radar_ev["tracks"]],
+        }
+    return out
 
 
 def _rise_after_record(days: list, ndvi: np.ndarray, sow: date, peak_i: int) -> bool:
@@ -352,7 +427,7 @@ def run(req: VillageRequest, inputs: Optional[Inputs] = None,
     smooth = {k: sm.smooth_series(od, np.where(W > 0, v, np.nan), W, start, req.as_of)
               for k, v in series.items()}
     sar_ref = sw.load_sar_reference()
-    r_dates, r_vh, r_vv = _radar_fields(inputs.s1, lab, n)
+    r_dates, r_vh, r_vv, r_tracks = _radar_fields(inputs.s1, lab, n)
     r_cr = r_vh - r_vv
     r_bare = sw.radar_bare(r_vh, r_cr, sar_ref) if len(r_dates) else None
     pheno = ph.detect(days, smooth["ndvi"], od, series["ndvi"], W, kb.peak_search_start(run_crops, y),
@@ -372,7 +447,16 @@ def run(req: VillageRequest, inputs: Optional[Inputs] = None,
     # other seasons onset is still reported but does not shape the prior.
     sow_onset = onset if onset_anchored else sw.Onset(
         None, onset.cumulative_mm, [], "onset not used: sowing this season does not follow the monsoon")
-    bucket = st.water_balance(rain, et0, start, req.as_of)
+    wb = kb.water_balance()                          # place knowledge: AWC and Kc (site/water_balance.yaml)
+    if req.soil_map:                                 # S2: the village's own soil, when the soil map answers
+        from src.raster import fetch, soil
+        s = soil.village_awc(grid, fetch.cache_dir(req.cache_root or fetch.cache_root(), grid))
+        if s is not None:
+            wb = {**wb, "awc_mm": s["awc_mm"], "scope": "soil_map", "source": s["source"], "status": "data",
+                  "note": "Village cropland median, 0-100 cm, OpenLandMap texture with Saxton & Rawls (2006)"}
+    fluxes = st.water_balance_fluxes(rain, et0, start, req.as_of, awc_mm=wb["awc_mm"], kc=wb["kc"])
+    bucket = {d: f["frac"] for d, f in fluxes.items()}
+    tmean_days = _tmean_by_day(inputs.weather)      # S6 thermal stage clock (only for packs with clock: gdd)
 
     progress(f"Sowing, crop check and stage for {n} fields")
     recs: dict[str, dict] = {}
@@ -417,10 +501,19 @@ def run(req: VillageRequest, inputs: Optional[Inputs] = None,
             rec["qa_flags"].append("edge_pixels_in_statistics")
 
         radar_cue = None
+        radar_ev = None
         if len(r_dates):
-            emerg = sw.radar_emergence(r_dates, r_vh[:, j], r_cr[:, j], sar_ref)
-            if emerg is not None:
-                radar_cue = (emerg, "VH and cross-ratio vs bare-soil reference")
+            # S9: the cue's spread grows with the gap between the look before emergence and
+            # the first canopy look (12-day revisit per track in 2026; ~6 days where two overlap).
+            radar_ev = sw.radar_emergence_detail(r_dates, r_vh[:, j], r_cr[:, j], sar_ref, r_tracks)
+            if radar_ev["date"] is not None:
+                # Located runs date the cue at the middle of the gap before the first canopy look
+                # and widen it with the gap (P8 check, Rajula groundnut: first-look dating ran
+                # ~10 days late on a 12-day revisit). The no-location legacy path keeps the first
+                # canopy look and the fixed spread (Marathwada parity).
+                radar_cue = (radar_ev["date"] if kb.legacy else radar_ev["crossing"],
+                             "VH and cross-ratio vs bare-soil reference",
+                             sw.RADAR_SIGMA if kb.legacy else sw.radar_cue_sigma(radar_ev["gap_days"]))
         # Optical green-up before the monsoon is not irrigation. Radar has to
         # have seen bare soil and then a canopy, and that canopy has to be up
         # well before onset.
@@ -436,6 +529,8 @@ def run(req: VillageRequest, inputs: Optional[Inputs] = None,
         elif isinstance(cls_in.get("p_top1"), (int, float)):
             rec["confidence"] = round(float(cls_in["p_top1"]), 4)
             rec["confidence_basis"] = "model"
+
+        evidence: dict[str, dict] = {}          # crop reference -> sowing evidence (S9)
 
         def _sowing_for(name: str, crv) -> tuple:
             """Cues and posterior under one crop's reference and lags."""
@@ -461,15 +556,17 @@ def run(req: VillageRequest, inputs: Optional[Inputs] = None,
                         sw.OPTICAL_SOS_SIGMA + 0.3 * max(0, gap - 10)))
             if radar_cue is not None:
                 cues.append(sw.SowingCue("radar", radar_cue[0] - timedelta(days=sw.radar_lag(crv)),
-                                         sw.RADAR_SIGMA, radar_cue[1]))
+                                         radar_cue[2], radar_cue[1]))
+            blind = sw.estimate(name, mo, y, sow_onset, cues, irrigated=irrigated, window_start=start,
+                                axis=kb.sowing_axis(y), lag_max=onset_rule.rainfed_lag_max_days,
+                                prior_floor=onset_rule.prior_floor)
             if fid in req.sowing_records:
                 d = req.sowing_records[fid]
                 res = sw.SowingResult("provided", d, d - timedelta(days=2), d + timedelta(days=2),
                                       ["farm_record"], "record", sow_onset.date, "Sowing date from the farm record.")
             else:
-                res = sw.estimate(name, mo, y, sow_onset, cues, irrigated=irrigated, window_start=start,
-                                  axis=kb.sowing_axis(y), lag_max=onset_rule.rainfed_lag_max_days,
-                                  prior_floor=onset_rule.prior_floor)
+                res = blind
+            evidence[name] = _sowing_evidence(cues, blind, radar_ev, sow_onset, crv, irrigated)
             return res, ft, lo, hi
 
         # Crop group: decidable in season even where the crop name is not.
@@ -553,6 +650,7 @@ def run(req: VillageRequest, inputs: Optional[Inputs] = None,
                     sres.note = (f"Estimated with the {alt} reference: the phenology check disputes "
                                  f"{crop}. " + sres.note)
         rec["sowing"] = sres.to_dict()
+        rec["sowing_evidence"] = evidence.get(stage_crop) or evidence.get(crop) or next(iter(evidence.values()), None)
         sow = sres.date or (sres.p10 + (sres.p90 - sres.p10) / 2 if sres.p10 and sres.p90 else None)
         stretch = fit.stretch if fit is not None else 1.0
         das = (req.as_of - sow).days if sow else None
@@ -571,7 +669,7 @@ def run(req: VillageRequest, inputs: Optional[Inputs] = None,
         # runs for months. Its end comes from the pick schedule (see _crop_stage).
         harvested = bool(pheno.harvest_i[j] >= 0 and pheno.peak_final[j] and not multi_pick)
         rec["das"] = das
-        stage = (_crop_stage(kb, stage_crop, sow, req.as_of, stretch, stage_curve, harvested)
+        stage = (_crop_stage(kb, stage_crop, sow, req.as_of, stretch, stage_curve, harvested, tmean_days)
                  if stage_curve else "unknown")
         if multi_pick and sow is not None:
             harvested = stage == "harvested"
@@ -677,12 +775,14 @@ def run(req: VillageRequest, inputs: Optional[Inputs] = None,
                     r["yield"] = {"basis": "withheld", "note": "No crop name; yield needs a named crop."}
             continue
         members = [fid for fid, r in recs.items() if r["crop"] == crop and curve_by_id[fid].sowing]
+        window, _ = kb.yield_window(crop)             # pack yield_prior.reproductive_das
         ints = {}
         for fid in members:
             c = curve_by_id[fid]
             ints[fid] = yi.canopy_integral(days, c.values["ndvi"], c.sowing, crop, req.as_of,
                                            reference_value=lambda das, cc=curves_lib.get(crop): (
-                                               float(cc.value(np.array([das]))[0]) if cc else np.nan))
+                                               float(cc.value(np.array([das]))[0]) if cc else np.nan),
+                                           window=window)
         district = yi.district_yield(req.district_yields, crop)
         peers = [v[0] for v in ints.values()]
         for fid in members:
@@ -699,17 +799,51 @@ def run(req: VillageRequest, inputs: Optional[Inputs] = None,
                 r["yield"] = yi.reference_estimate(
                     days, c.values["ndvi"], c.sowing, crop, req.as_of,
                     lambda das, cc=cc, s=c.stretch: float(cc.value(np.array([das / s]))[0]),
-                    c.stretch, sev, district)
+                    c.stretch, sev, district, window=window)
+        # S7: radiation-use line beside the anchored index (not on the legacy no-location path).
+        ru = None if kb.legacy else kb.radiation_use(crop)
+        if ru is not None and crop in curves_lib:
+            par_by_day = {w.date: float(w.par) for w in inputs.weather}
+            casa_w = {d: 0.5 + 0.5 * min(1.0, f["aet"] / f["demand"]) for d, f in fluxes.items()
+                      if f.get("demand", 0) > 0}
+            for fid in members:
+                r = recs[fid]
+                if "yield" in r and r["yield"].get("basis") == "withheld":
+                    continue
+                c, cc = curve_by_id[fid], curves_lib[crop]
+                hv_rec = r.get("harvest") or {}
+                hv = hv_rec.get("date") if hv_rec.get("observed") else None
+                rue = yi.rue_estimate(
+                    days, c.values["ndvi"], c.sowing, req.as_of, par_by_day,
+                    lambda das, cc=cc, s=c.stretch: float(cc.value(np.array([das / s]))[0]),
+                    cc.season_days * c.stretch, ru["rue"], ru["harvest_index"], ru["product"],
+                    harvest_day=date.fromisoformat(hv) if isinstance(hv, str) else None,
+                    water_by_day=None if (r.get("sowing") or {}).get("regime") == "irrigated_evidence" else casa_w)
+                rue["knowledge"] = {"scope": ru["scope"], "status": ru["status"]}
+                y_rec = r.setdefault("yield", {"basis": "insufficient_peers", "yield_index": None, "yield_t_ha": None})
+                y_rec["radiation_use"] = rue
+                comb = yi.combine(y_rec, rue)
+                if comb:
+                    y_rec["combined"] = comb
         for fid, r in recs.items():
             if r["crop"] == crop and "yield" not in r:
                 r["yield"] = {"basis": "withheld", "note": "No sowing date, so no reproductive window."}
 
     village_condition = None
     if req.village_normal:
-        progress("Village multi-year normal (2019-2025)")
         from src.raster import village_normal as vn
+        yrs = vn.past_years(y)
+        progress(f"Village multi-year normal ({yrs[0]}-{yrs[-1]})")
+        # Rabi (S4): the season is aligned on its sowing-window start, the earliest rabi
+        # sowing month among this run's crops (packs); kharif stays on monsoon onset.
+        rabi_month = None
+        if req.season == "rabi":
+            months = [kb.sow_months(c, "rabi")[0] for c in run_crops if c not in UNKNOWN_CROPS]
+            if months:
+                rabi_month = min(months, key=lambda m: (m < 8, m))       # Aug-Dec before Jan-Jul
+        anchor = vn.rabi_anchor(y, rabi_month) if rabi_month else onset.date
         cur = {}
-        d = date(y, 5, 1)
+        d = date(y, *vn.RABI_START) if rabi_month else date(y, 5, 1)
         while d <= req.as_of:
             k = (d - start).days + 5
             if 0 <= k < len(days):
@@ -719,7 +853,8 @@ def run(req: VillageRequest, inputs: Optional[Inputs] = None,
                     cur[d] = float(np.median(vals))
             d += timedelta(days=vn.BIN_DAYS)
         try:
-            village_condition = vn.compute(grid, cur, onset.date, rule=onset_rule)
+            village_condition = vn.compute(grid, cur, anchor, rule=onset_rule, season=req.season,
+                                           rabi_sow_month=rabi_month, run_year=y)
         except Exception as exc:  # noqa: BLE001
             village_condition = {"status": "unavailable", "reason": str(exc)[:200]}
 
@@ -737,6 +872,18 @@ def run(req: VillageRequest, inputs: Optional[Inputs] = None,
 
     doc = _document(req, recs, masks, onset, cal, products, inputs, curves_lib, kb)
     doc["village_condition"] = village_condition
+    if req.boundary_check:
+        from src.raster import boundary_adapter
+        progress("Boundary checks")
+        checks = boundary_adapter.check_fields(grid, masks, list(inputs.s2.dates) if s2_idx else [],
+                                               s2_idx.get("ndvi") if s2_idx else None, recs, req.as_of)
+        for r in doc["records"]:
+            r["boundary_check"] = checks.get(str(r["field_id"]))
+    if req.drought_panel:
+        from src.raster import fetch, village_drought as vd
+        progress("Village drought indicators")
+        hist = vd.rain_history(grid, start, req.as_of, fetch.cache_dir(req.cache_root or fetch.cache_root(), grid))
+        doc["drought"] = vd.panel(hist, rain, fluxes, village_condition, start, req.as_of)
     forecast_rows = _forecast_weather(inputs.grid, req.as_of, req.forecast_days) if req.forecast_days else []
     last_seen = max((w.date for w in inputs.weather), default=req.as_of)
     risk_weather = list(inputs.weather) + [w for w in forecast_rows if w.date > last_seen]
@@ -749,13 +896,14 @@ def run(req: VillageRequest, inputs: Optional[Inputs] = None,
     if req.detail:
         for r in doc["records"]:
             r["looks"] = recs[str(r["field_id"])].get("stress_looks") or []
-        doc["weather"] = _weather_detail(inputs.weather, bucket)
+        doc["weather"] = _weather_detail(inputs.weather, bucket, fluxes if (req.soil_map or req.drought_panel) else None)
     if req.impute:
         for r in doc["records"]:
             r["gap_fills"] = recs[str(r["field_id"])].get("gap_fills") or []
     doc["knowledge"] = kb.provenance(r["crop"] for r in recs.values() if r["crop"] not in UNKNOWN_CROPS)
     doc["knowledge"]["onset_rule"] = {"source": onset_source, "anchors_sowing": onset_anchored,
                                       **{k: getattr(onset_rule, k) for k in onset_rule.__dataclass_fields__}}
+    doc["knowledge"]["water_balance"] = wb          # what the bucket actually used (soil map or default)
     return doc
 
 
@@ -960,8 +1108,7 @@ def _iso(d):
 
 def _forecast_weather(grid: Grid, as_of: date, days: int) -> list:
     """Open-Meteo forecast for the village centre as WeatherDay rows (empty when unavailable)."""
-    from src.models import WeatherDay
-    from src.weather import finalize_day
+    from src.raster.weather import WeatherDay, finalize_day
 
     try:
         from data_acquisition import open_meteo
@@ -994,7 +1141,7 @@ def _forecast_weather(grid: Grid, as_of: date, days: int) -> list:
     return out
 
 
-def _weather_detail(weather: list, bucket: dict) -> dict:
+def _weather_detail(weather: list, bucket: dict, fluxes: Optional[dict] = None) -> dict:
     """The village weather the run used, one row per day (observed; never forecast)."""
     def num(v, nd=1):
         return round(float(v), nd) if v is not None and np.isfinite(float(v)) else None
@@ -1003,6 +1150,11 @@ def _weather_detail(weather: list, bucket: dict) -> dict:
              "et0": num(w.et0, 2), "vpd": num(w.vpd, 2),
              "soil_water": num(bucket.get(w.date), 3) if bucket.get(w.date) is not None else None}
             for w in sorted(weather, key=lambda w: w.date)]
+    if fluxes:                                       # S14: daily actual ET and crop water demand (mm)
+        for row in days:
+            f = fluxes.get(date.fromisoformat(row["date"]))
+            row["aet"] = num(f["aet"], 2) if f else None
+            row["demand"] = num(f["demand"], 2) if f else None
     return {"source": "CHIRPS rain (5 km), ERA5-Land temperature (9 km); village level", "days": days,
             "soil_water_note": "Root-zone water as a share of capacity from a village water balance."}
 
@@ -1024,6 +1176,7 @@ def _risk_windows(risk_inputs: dict, weather, as_of: date, kb: kn.EngineKnowledg
     by_field: dict[str, list] = {}
     rules_of: dict[str, list] = {}
     memo: dict[tuple, list] = {}       # village weather is shared: same crop + timing = same windows
+    tmean_days = _tmean_by_day(weather)
     for fid, (crop, sow, stretch, curve, harvest_day) in risk_inputs.items():
         key = (crop, sow, round(float(stretch), 3), harvest_day)
         if key not in memo:
@@ -1032,7 +1185,7 @@ def _risk_windows(risk_inputs: dict, weather, as_of: date, kb: kn.EngineKnowledg
 
             def stage_at(d, sow=sow, stretch=stretch, curve=curve, harvest_day=harvest_day, crop=crop):
                 done = harvest_day is not None and d >= harvest_day
-                return _crop_stage(kb, crop, sow, d, stretch, curve, done), (d - sow).days
+                return _crop_stage(kb, crop, sow, d, stretch, curve, done, tmean_days), (d - sow).days
 
             memo[key] = risk.evaluate(rules_of[crop], weather, stage_at, as_of)
         wins = [dict(w) for w in memo[key]]

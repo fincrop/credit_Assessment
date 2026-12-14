@@ -1,0 +1,189 @@
+{
+  "summary": {
+    "cases": 16,
+    "max_abs_diff_days": 28,
+    "within_3_days": 7,
+    "compared": 15,
+    "onset_missing_in_both": 0,
+    "onset_missing_in_one": 1,
+    "pass": false
+  },
+  "rows": [
+    {
+      "grid": "0025f23bb586",
+      "lat": 18.152,
+      "lon": 76.619,
+      "year": 2025,
+      "onset_v2": "2025-06-26",
+      "onset_v3": "2025-07-01",
+      "diff_days": 5,
+      "total_v2_mm": 949.9,
+      "total_v3_mm": 994.3
+    },
+    {
+      "grid": "0025f23bb586",
+      "lat": 18.152,
+      "lon": 76.619,
+      "year": 2026,
+      "onset_v2": "2026-07-21",
+      "onset_v3": "2026-07-26",
+      "diff_days": 5,
+      "total_v2_mm": 452.7,
+      "total_v3_mm": 428.9
+    },
+    {
+      "grid": "033461995f3d",
+      "lat": 18.608,
+      "lon": 77.008,
+      "year": 2025,
+      "onset_v2": "2025-06-26",
+      "onset_v3": "2025-06-30",
+      "diff_days": 4,
+      "total_v2_mm": 998.6,
+      "total_v3_mm": 961.9
+    },
+    {
+      "grid": "033461995f3d",
+      "lat": 18.608,
+      "lon": 77.008,
+      "year": 2026,
+      "onset_v2": "2026-06-28",
+      "onset_v3": "2026-07-26",
+      "diff_days": 28,
+      "total_v2_mm": 586.7,
+      "total_v3_mm": 543.4
+    },
+    {
+      "grid": "0783d291017e",
+      "lat": 18.008,
+      "lon": 78.913,
+      "year": 2025,
+      "onset_v2": "2025-07-01",
+      "onset_v3": "2025-07-17",
+      "diff_days": 16,
+      "total_v2_mm": 845.6,
+      "total_v3_mm": 858.7
+    },
+    {
+      "grid": "0783d291017e",
+      "lat": 18.008,
+      "lon": 78.913,
+      "year": 2026,
+      "onset_v2": "2026-07-19",
+      "onset_v3": "2026-07-17",
+      "diff_days": -2,
+      "total_v2_mm": 573.3,
+      "total_v3_mm": 567.3
+    },
+    {
+      "grid": "0924b31b477a",
+      "lat": 19.27,
+      "lon": 75.677,
+      "year": 2025,
+      "onset_v2": "2025-06-26",
+      "onset_v3": "2025-06-26",
+      "diff_days": 0,
+      "total_v2_mm": 768.3,
+      "total_v3_mm": 808.2
+    },
+    {
+      "grid": "0924b31b477a",
+      "lat": 19.27,
+      "lon": 75.677,
+      "year": 2026,
+      "onset_v2": "2026-06-28",
+      "onset_v3": "2026-06-27",
+      "diff_days": -1,
+      "total_v2_mm": 353.1,
+      "total_v3_mm": 342.3
+    },
+    {
+      "grid": "28496f3b5844",
+      "lat": 21.053,
+      "lon": 71.417,
+      "year": 2025,
+      "onset_v2": "2025-06-16",
+      "onset_v3": "2025-06-16",
+      "diff_days": 0,
+      "total_v2_mm": 657.5,
+      "total_v3_mm": 546.6
+    },
+    {
+      "grid": "28496f3b5844",
+      "lat": 21.053,
+      "lon": 71.417,
+      "year": 2026,
+      "onset_v2": "2026-07-20",
+      "onset_v3": "2026-07-05",
+      "diff_days": -15,
+      "total_v2_mm": 766.8,
+      "total_v3_mm": 605.6
+    },
+    {
+      "grid": "2bb121fb3a51",
+      "lat": 30.681,
+      "lon": 76.534,
+      "year": 2025,
+      "onset_v2": "2025-06-25",
+      "onset_v3": "2025-06-25",
+      "diff_days": 0,
+      "total_v2_mm": 1385.1,
+      "total_v3_mm": 1209.9
+    },
+    {
+      "grid": "2bb121fb3a51",
+      "lat": 30.681,
+      "lon": 76.534,
+      "year": 2026,
+      "onset_v2": "2026-07-04",
+      "onset_v3": "2026-07-04",
+      "diff_days": 0,
+      "total_v2_mm": 660.2,
+      "total_v3_mm": 600.5
+    },
+    {
+      "grid": "478fedf82a30",
+      "lat": 19.405,
+      "lon": 75.499,
+      "year": 2025,
+      "onset_v2": "2025-06-26",
+      "onset_v3": "2025-07-22",
+      "diff_days": 26,
+      "total_v2_mm": 764.5,
+      "total_v3_mm": 844.0
+    },
+    {
+      "grid": "478fedf82a30",
+      "lat": 19.405,
+      "lon": 75.499,
+      "year": 2026,
+      "onset_v2": "2026-06-28",
+      "onset_v3": null,
+      "diff_days": null,
+      "total_v2_mm": 308.0,
+      "total_v3_mm": 271.3
+    },
+    {
+      "grid": "583c87b0e33e",
+      "lat": 18.486,
+      "lon": 73.858,
+      "year": 2025,
+      "onset_v2": "2025-06-15",
+      "onset_v3": "2025-06-13",
+      "diff_days": -2,
+      "total_v2_mm": 829.2,
+      "total_v3_mm": 874.0
+    },
+    {
+      "grid": "583c87b0e33e",
+      "lat": 18.486,
+      "lon": 73.858,
+      "year": 2026,
+      "onset_v2": "2026-06-22",
+      "onset_v3": "2026-06-28",
+      "diff_days": 6,
+      "total_v2_mm": 767.7,
+      "total_v3_mm": 801.0
+    }
+  ]
+}

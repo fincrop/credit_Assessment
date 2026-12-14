@@ -51,6 +51,41 @@ _SOWING_AXIS = {
     "summer": ((12, 1), (6, 30)),
 }
 
+# Stage names by tau (= DAS / season length) for a crop whose pack gives no stage bands
+# in this season (e.g. wheat in a kharif run, or a crop outside the library). These are
+# the point engine's old tables (src/library.py), moved here unchanged in P1 so the raster
+# engine no longer imports the point engine; stage output is identical.
+_STAGES_DEFAULT = ((0.00, 0.12, "emergence"), (0.12, 0.40, "vegetative"), (0.40, 0.70, "reproductive"),
+                   (0.70, 0.88, "fill"), (0.88, 1.01, "maturity"))
+_STAGES_CEREAL = ((0.00, 0.12, "establishment"), (0.12, 0.38, "tillering"), (0.38, 0.58, "heading"),
+                  (0.58, 0.82, "grain fill"), (0.82, 1.01, "maturity"))
+_STAGES_COTTON = ((0.00, 0.10, "emergence"), (0.10, 0.32, "vegetative"), (0.32, 0.55, "flowering"),
+                  (0.55, 0.82, "boll"), (0.82, 1.01, "maturity"))
+_STAGES_LEGUME = ((0.00, 0.12, "emergence"), (0.12, 0.38, "vegetative"), (0.38, 0.58, "flowering"),
+                  (0.58, 0.85, "pod fill"), (0.85, 1.01, "maturity"))
+_STAGES_TUBER = ((0.00, 0.12, "emergence"), (0.12, 0.35, "vegetative"), (0.35, 0.78, "bulking"),
+                 (0.78, 1.01, "maturity"))
+_STAGES_CANE = ((0.00, 0.15, "establishment"), (0.15, 0.70, "grand growth"), (0.70, 1.01, "ripening"))
+_FALLBACK_STAGES = {
+    "Wheat": _STAGES_CEREAL, "Rice": _STAGES_CEREAL, "Bajra": _STAGES_CEREAL, "Jowar": _STAGES_CEREAL,
+    "Maize": _STAGES_DEFAULT,
+    "Soyabean": _STAGES_LEGUME, "Groundnut": _STAGES_LEGUME, "Gram": _STAGES_LEGUME, "Tur": _STAGES_LEGUME,
+    "Cotton": _STAGES_COTTON,
+    "Potato": _STAGES_TUBER, "Onion": _STAGES_TUBER,
+    "Banana": _STAGES_CANE, "Sugarcane": _STAGES_CANE,
+}
+
+
+def fallback_stage(crop: str, tau: float) -> str:
+    """Stage name from the old per-crop tau tables; any other crop uses the default table."""
+    if tau <= 0:
+        return "pre-emergence"
+    bands = _FALLBACK_STAGES.get(crop, _STAGES_DEFAULT)
+    for lo, hi, name in bands:
+        if lo <= tau < hi:
+            return name
+    return bands[-1][2]
+
 
 # Generic reference-curve shape, as fractions of season length L: the median of
 # the seven annual parametric curves in reference.DEFAULT_CURVES (their spread
@@ -234,6 +269,22 @@ class EngineKnowledge:
             return None
         return tuple((float(lo), float(hi), name) for lo, hi, name in blk["das_bands"])
 
+    def stage_clock(self, crop: str) -> str:
+        """"gdd" only when the pack says so and gives GDD bands; otherwise "das" (S6)."""
+        blk = self._block(crop, "stages") or {}
+        return "gdd" if blk.get("clock") == "gdd" and blk.get("gdd_bands") else "das"
+
+    def gdd_bands(self, crop: str) -> Optional[tuple]:
+        blk = self._block(crop, "stages")
+        if not blk or not blk.get("gdd_bands"):
+            return None
+        return tuple((float(lo), float(hi), name) for lo, hi, name in blk["gdd_bands"])
+
+    def base_temp(self, crop: str) -> Optional[float]:
+        """The crop's base temperature for growing degree days (stages.base_temp_c), or None."""
+        v = (self._block(crop, "stages") or {}).get("base_temp_c")
+        return float(v) if v is not None else None
+
     def check_until_das(self, crop: str) -> Optional[int]:
         """The phenology crop check looks only this far into the season (multi-pick crops)."""
         blk = self._block(crop, "stages") or {}
@@ -327,8 +378,52 @@ class EngineKnowledge:
         end = date(year, *a1)
         return start, end if end > start else date(year + 1, *a1)
 
+    def _field_scope(self, rp: ResolvedPack, block: str, name: str) -> Optional[str]:
+        """The most specific pack ("level:scope_id") that sets ``block.name`` in this resolution."""
+        by_key = {p.key: p for p in self.library.packs}
+        for key in reversed(rp.scopes_used):
+            p = by_key.get(key)
+            if p is None:
+                continue
+            for blocks in (p.seasons.get(rp.season), p.common):
+                blk = getattr(blocks, block, None) if blocks is not None else None
+                if blk is not None and getattr(blk, name, None) is not None:
+                    return f"{p.level}:{p.scope_id}"
+        return None
+
+    def yield_window(self, crop: str) -> tuple[tuple[int, int], str]:
+        """(DAS span whose canopy most decides yield, where it came from).
+
+        The pack's ``yield_prior.reproductive_das``; a crop without one uses the
+        generic window (yield_index.DEFAULT_WINDOW)."""
+        from src.raster import yield_index as yi
+
+        rp = self.pack(crop)
+        das = ((rp.block("yield_prior") or {}).get("reproductive_das")) if rp else None
+        if das and len(das) == 2:
+            return (int(das[0]), int(das[1])), f"pack:{self._field_scope(rp, 'yield_prior', 'reproductive_das')}"
+        return yi.DEFAULT_WINDOW, "generic_default"
+
+    def radiation_use(self, crop: str) -> Optional[dict]:
+        """RUE, harvest index and harvested product for the radiation-use yield line (S7):
+        the pack's physiology block, or None when the crop has no RUE or harvest index."""
+        rp = self.pack(crop)
+        phy = (rp.block("physiology") or {}) if rp else {}
+        if not phy.get("rue") or not phy.get("harvest_index"):
+            return None
+        return {"rue": float(phy["rue"]), "harvest_index": float(phy["harvest_index"]),
+                "product": phy.get("harvest_product"), "status": phy.get("status"),
+                "scope": self._field_scope(rp, "physiology", "rue")}
+
+    def water_balance(self) -> dict:
+        """Village bucket parameters for this run's place (fi_knowledge site/water_balance.yaml)."""
+        from fi_core.knowledge import water_balance
+
+        return water_balance(state=self.state, zone_id=self.zone_id)
+
     def provenance(self, crops) -> dict:
-        """What the run knew, per crop: readiness, pack version, scopes."""
+        """What the run knew, per crop: readiness, pack version, scopes, yield window; and
+        the village water-bucket parameters."""
         per_crop = {}
         for crop in sorted(set(crops)):
             rp = self.pack(crop)
@@ -336,8 +431,12 @@ class EngineKnowledge:
                                "season": rp.season, "pack_version": rp.version,
                                "scopes": list(rp.scopes_used)}
                               if rp else {"readiness": "L0", "readiness_reason": "not_in_library"})
+            window, source = self.yield_window(crop)
+            per_crop[crop]["yield_window"] = {"das": list(window), "source": source}
+            per_crop[crop]["stage_clock"] = self.stage_clock(crop)
+            per_crop[crop]["base_temp_c"] = self.base_temp(crop)
         return {"zone_id": self.zone_id, "matched_by": self.matched_by, "state": self.state,
-                "season": self.season, "crops": per_crop}
+                "season": self.season, "crops": per_crop, "water_balance": self.water_balance()}
 
 
 def pick_schedule(rule: Optional[dict], sow: date, stretch: float, as_of: date) -> list[dict]:

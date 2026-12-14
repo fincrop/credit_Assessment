@@ -40,6 +40,28 @@ common:
       day: {tmin_min: 18}
       min_run_days: 5
       expires_days: 5
+    - id: CTN-HEAT
+      source: OOSTERHUIS-SNIDER-COTTON-HEAT
+      status: draft
+      note: "Heat at flowering and early boll set sheds squares and young bolls: abscission rises sharply above 35 C day temperature in controlled studies. Air Tmax 36 C and above on 3 or more days, so ordinary 33-35 C monsoon days do not fire it"
+      kind: heat_stress_window
+      agent: flowering heat (square and boll shedding)
+      stages: [squaring, flowering, boll_development]
+      day: {tmax_min: 36}
+      min_run_days: 3
+      high_run_days: 6
+      expires_days: 3
+    - id: CTN-HEAT-SEVERE
+      source: OOSTERHUIS-SNIDER-COTTON-HEAT
+      status: draft
+      note: "Near-zero boll retention at 40 C in controlled studies: a single day at Tmax 40 C or above at flowering is severe"
+      kind: heat_stress_window
+      agent: severe flowering heat
+      stages: [flowering, boll_development]
+      day: {tmax_min: 40}
+      min_run_days: 1
+      high_run_days: 1
+      expires_days: 3
   calendar:
     source: LEGACY-PRIORS
     status: draft
@@ -100,18 +122,21 @@ common:
     optical_sos_lag_days: 21
     radar_lag_days: 28
   physiology:
-    source: LEGACY-PRIORS
+    source: LEGACY-PRIORS+GONIAS-2012-COTTON-RUE
     status: draft
+    note: RUE inside the 1.18-1.71 g/MJ intercepted PAR reported across cultivars; harvest index on lint (about 0.35 seed cotton x 0.34 ginning out-turn), the product DES reports
     rue: 1.6
     harvest_index: 0.12
+    harvest_product: lint
     cover_max: 0.85
     residue_cover: 0.25
     rainfed_kharif: true
     perennial: false
   yield_prior:
-    source: LEGACY-PRIORS
+    source: LEGACY-PRIORS+LEGACY-YIELD-WINDOW
     status: template
     default_t_ha: 0.45
+    reproductive_das: [60, 150]
     note: National order of magnitude; use only without a district figure
   harvest:
     source: LEGACY-ENGINE+ICAR-CICR-CALENDAR

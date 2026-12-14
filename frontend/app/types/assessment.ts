@@ -62,6 +62,15 @@ export interface GeospatialPrep {
   } | null;
 }
 
+/** The confidence gate's discounts (risk_index_engine `gate_penalties`). */
+export interface GatePenalties {
+  /** e.g. parcel_marginal 0.92, land_cover_flagged 0.85, geometry_substituted 0.85 */
+  factors: Record<string, number>;
+  /** Product of the factors, never below the floor. */
+  applied: number;
+  floor: number;
+}
+
 export interface RiskAssessment {
   index_score: number;
   raw_index?: number;
@@ -69,6 +78,8 @@ export interface RiskAssessment {
   sub_indices?: Record<string, RiskSubIndex | number>;
   weights?: Record<string, number>;
   confidence_gate?: number;
+  /** Every discount the confidence gate applied, and why (WP4). */
+  gate_penalties?: GatePenalties;
   weak_sub_indices?: string[];
   reason_codes?: ReasonCode[];
   benefits?: RiskBenefits;
@@ -272,6 +283,8 @@ export interface YieldDetail {
     | 'signal_based'
     | string;
   peer_n?: number;
+  /** Vigour CVI method (cvi_green_v2 = greenness only); absent on older runs. */
+  cvi_version?: string;
   [key: string]: unknown;
 }
 
@@ -287,6 +300,7 @@ export interface SeasonPerformance {
   performance_narrative?: string;
   anomaly_events?: AnomalyEvent[];
   yield_detail?: YieldDetail;
+  health_detail?: { cvi_version?: string; [key: string]: unknown };
 }
 
 export interface PerformanceAnalysis {
@@ -590,6 +604,7 @@ export interface FarmAssessment {
   raw_index?: number;
   risk_category?: string;
   confidence_gate?: number | null;
+  gate_penalties?: GatePenalties | null;
   sub_indices: Record<string, number>;
   reason_codes?: ReasonCode[];
   /**

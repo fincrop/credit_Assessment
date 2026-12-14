@@ -1,0 +1,25 @@
+# Village root-zone water bucket (raster engine stress.water_balance).
+#
+# Place knowledge, not crop knowledge: the engine runs one bucket per village from
+# village rain and ET0, so these values are keyed by place (state, then zone), not by crop.
+# The resolver uses the most specific entry: zone -> state -> default.
+#
+#   awc_mm  available water capacity of the root zone, mm
+#   kc      one crop coefficient for the whole season (per-crop, stage-wise FAO-56 Kc is a later item)
+#
+# The default is the value the engine has always used (Deccan vertisol figure). Since P5 a
+# village soil-map value (raster/soil.py, S2) replaces awc_mm when the run asks for it and it is sane. Overrides must cite a
+# registered source and stay `draft` until an agronomist reviews them.
+default:
+  source: LEGACY-WATER-BUCKET
+  status: template
+  awc_mm: 150
+  kc: 0.8
+  note: Deccan vertisol root-zone figure, used for every place until a soil-map value exists
+overrides: []
+#  - level: state          # or: zone
+#    scope_id: Gujarat     # state name or zone_id
+#    source: <registered source id>
+#    status: draft
+#    awc_mm: <mm>
+#    kc: <coefficient>

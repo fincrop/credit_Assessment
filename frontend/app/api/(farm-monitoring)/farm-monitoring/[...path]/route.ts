@@ -11,6 +11,7 @@ import { farmScopeHeaders } from '../../../../lib/ownerScope';
  *   parcels/<id>/verify                     POST (slow: land-cover pull)
  *   parcels/<id>/state | timeseries         GET parcel state (WP7)
  *   parcels/<id>/alerts                     GET risk windows (WP8)
+ *   parcels/<id>/signals                    GET every published value in the signal envelope (S15)
  *   parcels/<id>/dashboard                  GET the farm page in one call (no pixels)
  *   parcels/<id>/summary|frames|weather     GET the same page in three parts, loaded side by side
  *   villages/baseline?state=&district=&village=  GET village baseline (WP6)
@@ -34,7 +35,7 @@ const RULES: Array<{ re: RegExp; methods: string[]; upstream: (m: RegExpMatchArr
     upstream: (m) => `/v1/parcels/${m[1]}/${m[2]}`,
   },
   {
-    re: new RegExp(`^parcels/(${ID})/(rasters|state|timeseries|alerts|dashboard|summary|frames|weather)$`),
+    re: new RegExp(`^parcels/(${ID})/(rasters|state|timeseries|alerts|signals|boundary-check|boundary-versions|dashboard|summary|frames|weather)$`),
     methods: ['GET'],
     upstream: (m) => `/v1/parcels/${m[1]}/${m[2]}`,
   },
@@ -43,6 +44,13 @@ const RULES: Array<{ re: RegExp; methods: string[]; upstream: (m: RegExpMatchArr
     methods: ['GET'],
     upstream: (m) => `/v1/parcels/${m[1]}/rasters/${m[2]}/${m[3]}`,
   },
+  {
+    // S18: a person's answer to a boundary check (the check itself only suggests)
+    re: new RegExp(`^parcels/(${ID})/boundary-check/(${ID})/(accept|reject|ask-farmer)$`),
+    methods: ['POST'],
+    upstream: (m) => `/v1/parcels/${m[1]}/boundary-check/${m[2]}/${m[3]}`,
+  },
+  { re: /^boundary-reviews$/, methods: ['GET'], upstream: () => '/v1/farm-monitoring/boundary-reviews' },
   { re: /^storage$/, methods: ['GET'], upstream: () => '/v1/farm-monitoring/storage' },
   { re: /^crops$/, methods: ['GET'], upstream: () => '/v1/farm-monitoring/crops' },
   { re: /^runs$/, methods: ['GET', 'POST'], upstream: () => '/v1/farm-monitoring/runs' },

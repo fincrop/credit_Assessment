@@ -12,7 +12,8 @@ from pydantic import BaseModel
 
 from .collection import Collection, DuplicateId
 from .models import (Alert, EsgProject, EvidenceItem, GroundTruth, Lgd, Observation, ObservationKind, Parcel,
-                     ParcelRaster, ParcelSeasonState, ReviewStatus, VillageBaseline, utcnow)
+                     ParcelRaster, ParcelSeasonState, ReviewStatus, VillageBaseline, WebhookDelivery,
+                     WebhookSubscription, BoundaryCheck, BoundaryVersion, utcnow)
 
 M = TypeVar("M", bound=BaseModel)
 
@@ -349,3 +350,76 @@ class EvidenceRepository(_Repo[EvidenceItem]):
         return self._col.set_fields(evidence_id, {
             "status": status, "reviewed_by": reviewer, "reviewed_at": utcnow().isoformat(),
             "review_note": note, "updated_at": utcnow().isoformat()})
+
+
+
+class WebhookRepository(_Repo[WebhookSubscription]):
+    """Webhook subscriptions per tenant (WP8)."""
+    model, id_field = WebhookSubscription, "webhook_id"
+
+    def put(self, hook: WebhookSubscription) -> WebhookSubscription:
+        hook = hook.model_copy(update={"updated_at": utcnow()})
+        self._col.upsert(hook.webhook_id, self._doc(hook))
+        return hook
+
+    def for_tenant(self, tenant: str, active_only: bool = True) -> list[WebhookSubscription]:
+        filter_: dict = {"tenant": tenant}
+        if active_only:
+            filter_["active"] = True
+        return self._many(filter_, sort=[("created_at", 1)])
+
+    def deactivate(self, webhook_id: str) -> bool:
+        return self._col.set_fields(webhook_id, {"active": False, "updated_at": utcnow().isoformat()})
+
+
+class DeliveryRepository(_Repo[WebhookDelivery]):
+    """Webhook delivery log (WP8): one record per subscription and event."""
+    model, id_field = WebhookDelivery, "delivery_id"
+
+    def put(self, delivery: WebhookDelivery) -> WebhookDelivery:
+        delivery = delivery.model_copy(update={"updated_at": utcnow()})
+        self._col.upsert(delivery.delivery_id, self._doc(delivery))
+        return delivery
+
+    def for_tenant(self, tenant: str, limit: int = 200, status: Optional[str] = None) -> list[WebhookDelivery]:
+        filter_: dict = {"tenant": tenant}
+        if status:
+            filter_["status"] = status
+        return self._many(filter_, sort=[("updated_at", -1)], limit=limit)
+
+
+
+class BoundaryCheckRepository(_Repo[BoundaryCheck]):
+    """S18 boundary checks: per parcel per run; the review queue is the ``suggested`` ones without a decision."""
+    model, id_field = BoundaryCheck, "check_id"
+
+    def put(self, check: BoundaryCheck) -> BoundaryCheck:
+        self._col.upsert(check.check_id, self._doc(check))
+        return check
+
+    def for_subject(self, subject_id: str, limit: int = 0) -> list[BoundaryCheck]:
+        return self._many({"subject_id": subject_id}, sort=[("as_of", -1), ("created_at", -1)], limit=limit)
+
+    def latest(self, subject_id: str) -> Optional[BoundaryCheck]:
+        found = self.for_subject(subject_id, limit=1)
+        return found[0] if found else None
+
+    def review_queue(self, tenant: str, limit: int = 200) -> list[BoundaryCheck]:
+        return self._many({"tenant": tenant, "review_stage": "suggested", "decision": None},
+                          sort=[("as_of", -1)], limit=limit)
+
+    def decide(self, check_id: str, decision: str, by: Optional[str], note: Optional[str] = None) -> bool:
+        return self._col.set_fields(check_id, {"decision": decision, "decided_by": by,
+                                               "decided_at": utcnow().isoformat(), "decision_note": note})
+
+
+class BoundaryVersionRepository(_Repo[BoundaryVersion]):
+    """A parcel's boundary history (S18)."""
+    model, id_field = BoundaryVersion, "version_id"
+
+    def add(self, version: BoundaryVersion) -> BoundaryVersion:
+        self._col.upsert(version.version_id, self._doc(version))
+        return version
+
+    def for_parcel(self, parcel_id: str) -> list[BoundaryVersion]:
+        return self._many({"parcel_id": parcel_id}, sort=[("version", 1)])

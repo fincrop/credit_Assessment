@@ -93,6 +93,7 @@ export function AgriStackImportBar({
 
   useEffect(() => {
     const creds = hasAgriStackSession() ? readSessionCreds() : null;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the AgriStack session lives in browser storage; reading it while rendering would not match the server render
     setSignedInAs(creds?.username ?? null);
     if (defaultOpen) setStep(creds ? 'farmer' : 'signin');
   }, [defaultOpen]);

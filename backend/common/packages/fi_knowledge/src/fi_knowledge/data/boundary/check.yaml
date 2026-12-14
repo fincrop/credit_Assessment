@@ -1,0 +1,28 @@
+# Boundary check with sowing cohorts (S18, docs/deep-research-report-reviewed.md section 6.6).
+#
+# Thresholds for fi_core.boundary. All are template values from the design (the old point
+# engine's zone rules: 21-day gap, 15 % share, 12 pixels) until tuned on reviewed cases (WP9).
+# A zone pack may later override them; for now one generic set.
+status: template
+source: TEMPLATE-BOUNDARY-CHECK
+params:
+  canopy_visible_das: 45        # before this (and before the peak) the check says too_early
+  min_looks: 6                  # clear Sentinel-2 looks a pixel needs to be judged
+  min_amplitude: 0.20           # smaller seasonal NDVI swing: no crop cycle (bare, fallow, evergreen)
+  evergreen_min_ndvi: 0.45      # green all season: trees, orchard, bund vegetation
+  cohort_gap_days: 21           # two sowing cohorts at least this far apart in green-up
+  cohort_min_share: 0.15        # each cohort at least this share of the crop pixels
+  cohort_min_pixels: 12         # and at least this many pixels
+  other_crop_corr: 0.60         # a pixel curve correlating less than this with the main cohort is another crop
+  other_crop_gap_days: 35       # or greening up this far from the main cohort (when not a second cohort)
+  min_patch_pixels: 8           # smaller patches merge into their neighbour; smaller extensions are ignored
+  ring_pixels: 3                # ring outside the line, in pixels (30 m at 10 m)
+  ring_match_corr: 0.85         # a ring pixel this like the main cohort counts as the same field
+  ring_match_gap_days: 10
+  extend_min_share: 0.15        # D-6: an outside patch must be at least this share of the field to be "the same field"
+  extend_min_gap_days: 3        # and green up within the field's own spread (at least this many days) of it
+  shift_pixels: [1, 2]          # 10 and 20 m shifts in 8 directions
+  shift_min_gain: 0.15          # share of main-like pixels must rise by this much for "displaced"
+  foreign_min_share: 0.15       # other crop + non-crop at or above this share: "foreign_area"
+  consistent_main_share: 0.85
+  mismatch_main_share: 0.50     # main cohort under this share of crop pixels: "mismatch"

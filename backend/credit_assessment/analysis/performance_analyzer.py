@@ -16,7 +16,7 @@ Dual-Path Architecture:
 
     Health components (100 pts):
       30 â€” Arc quality:      rise â†’ peak â†’ fall trajectory shape
-      25 â€” Biomass level:    composite vegetation index (NDVI+EVI+NDMI)
+      25 â€” Biomass level:    composite vegetation index (greenness: NDVI+EVI)
       20 â€” Stability:        anomaly severity (IQR-based fluctuation detector)
       15 â€” Growth momentum:  rate and smoothness of the rising phase
       10 â€” Canopy duration:  fraction of cycle with adequate canopy cover
@@ -453,8 +453,8 @@ class CropPerformanceAnalyzer:
           15 â€” Growth momentum:  rate and smoothness of the rising phase
           10 â€” Canopy duration:  fraction of cycle with CVI > 0.3 (active canopy)
 
-        Multi-index: CVI = 0.5Â·NDVI + 0.3Â·EVI + 0.2Â·NDMI
-          â†’ falls back to NDVI-only if EVI/NDMI unavailable.
+        Multi-index: CVI = greenness composite (see _extract_multi_index)
+          â†’ falls back to NDVI-only if EVI is unavailable.
         """
         sorted_scenes = sorted(scenes, key=lambda s: s.get('date', ''))
 
@@ -514,6 +514,7 @@ class CropPerformanceAnalyzer:
 
         detail = {
             'scoring_type':       'enhanced_crop_agnostic',
+            'cvi_version':        PipelineConfig.CVI_VERSION,
             'n_scenes':           n,
             'is_active_cycle':    is_active,
             'active_note':        active_note,
@@ -973,6 +974,7 @@ class CropPerformanceAnalyzer:
             'n_scenes':            n,
             'is_active_cycle':     is_active,
             'yield_potential_pct': f"{total_yield:.0f}%",
+            'cvi_version':         PipelineConfig.CVI_VERSION,
             'yield_index_basis':   yield_index_basis,          # peer_nirv | internal_cvi_auc
             'internal_cvi_auc_score': internal_score,
             'nirv_auc':            (None if nirv_auc is None else round(nirv_auc, 4)),
@@ -1291,15 +1293,19 @@ class CropPerformanceAnalyzer:
     ) -> Tuple[List[float], List[float], List[str]]:
         """
         Extract CVI (Composite Vegetation Index), NDVI, and dates from scenes.
-        CVI = 0.5Â·NDVI + 0.3Â·EVI + 0.2Â·NDMI  (falls back if EVI/NDMI missing).
+        CVI = offset + scale * (0.625 NDVI + 0.375 EVI)  (cvi_green_v2; EVI falls back to NDVI).
         """
+        # Greenness only (cvi_green_v2, PipelineConfig.CVI_*): canopy water is scored once,
+        # in the stability pillar's water-stress events; the composite is on the old CVI scale.
+        P = PipelineConfig
+        w_ndvi, w_evi = float(P.CVI_NDVI_WEIGHT), float(P.CVI_EVI_WEIGHT)
+        scale, offset = float(P.CVI_SCALE), float(P.CVI_OFFSET)
         cvi_vals, ndvi_vals, dates = [], [], []
         for s in sorted_scenes:
             idx   = s.get('indices', {})
             ndvi  = float(idx.get('NDVI_mean', idx.get('NDVI', 0.0)))
             evi   = float(idx.get('EVI_mean',  idx.get('EVI',  ndvi)))   # fallback to NDVI
-            ndmi  = float(idx.get('NDMI_mean', idx.get('NDMI', ndvi * 0.7)))  # rough proxy
-            cvi   = 0.5 * ndvi + 0.3 * evi + 0.2 * ndmi
+            cvi   = offset + scale * (w_ndvi * ndvi + w_evi * evi)
             cvi_vals.append(max(0.0, cvi))
             ndvi_vals.append(max(0.0, ndvi))
             dates.append(s.get('date', ''))

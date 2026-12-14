@@ -60,7 +60,7 @@ function DashboardPageContent() {
   const [seedFarms, setSeedFarms] = useState<Record<string, unknown>[]>([]);
   const [selectedPlotKeys, setSelectedPlotKeys] = useState<Set<string>>(new Set());
   const [assessBusy, setAssessBusy] = useState(false);
-  const [focusedPlotKey, setFocusedPlotKey] = useState<string | null>(null);
+  const [focusChoice, setFocusedPlotKey] = useState<string | null>(null);
 
   const [farmerId, setFarmerId] = useState('');
   const [pmKisanEnrolled, setPmKisanEnrolled] = useState<TriState>(null);
@@ -167,6 +167,7 @@ function DashboardPageContent() {
     const wantAssess = (searchParams.get('mode') || '').trim().toLowerCase() === 'assess';
 
     if (qFarmerId) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- copies the URL query into the form once; the URL is an outside input
       setFarmerId(qFarmerId);
     }
 
@@ -404,17 +405,11 @@ function DashboardPageContent() {
     });
   }, [seedFarms]);
 
-  // Keep map focus on a real plot when the farm list changes
-  useEffect(() => {
-    if (!portfolioMapPlots.length) {
-      setFocusedPlotKey(null);
-      return;
-    }
-    setFocusedPlotKey((prev) => {
-      if (prev && portfolioMapPlots.some((p) => p.plot_key === prev)) return prev;
-      return portfolioMapPlots[0].plot_key || null;
-    });
-  }, [portfolioMapPlots]);
+  // Map focus is always a real plot: the chosen one while it is in the list, else the first.
+  const focusedPlotKey =
+    focusChoice && portfolioMapPlots.some((p) => p.plot_key === focusChoice)
+      ? focusChoice
+      : portfolioMapPlots[0]?.plot_key || null;
 
   const persistInclusionAndEnqueue = async (keys: Set<string>) => {
     const id = farmerId.trim();

@@ -18,6 +18,28 @@ common:
       min_run_days: 3
       high_run_days: 6
       expires_days: 5
+    - id: GNT-HEAT
+      source: PRASAD-1999-GROUNDNUT-HEAT
+      status: draft
+      note: "Pollen production and viability fall above a 34 C day temperature, cutting fruit set; flower-bud development (pegs) is the sensitive time. Air Tmax 35 C and above on 2 or more days at flowering and early pod set"
+      kind: heat_stress_window
+      agent: flowering heat (pollen, fruit set)
+      stages: [flowering, pod fill]
+      day: {tmax_min: 35}
+      min_run_days: 2
+      high_run_days: 5
+      expires_days: 3
+    - id: GNT-HEAT-SEVERE
+      source: PRASAD-1999-GROUNDNUT-HEAT
+      status: draft
+      note: "Tmax 40 C and above at flowering: severe (summer groundnut)"
+      kind: heat_stress_window
+      agent: severe flowering heat
+      stages: [flowering, pod fill]
+      day: {tmax_min: 40}
+      min_run_days: 1
+      high_run_days: 1
+      expires_days: 3
   calendar:
     source: LEGACY-PRIORS
     status: draft
@@ -54,10 +76,12 @@ common:
     optical_sos_lag_days: 21
     radar_lag_days: 28
   physiology:
-    source: LEGACY-PRIORS
+    source: LEGACY-PRIORS+KINIRY-2005-PEANUT
     status: draft
+    note: RUE inside the 1.28-2.0 g/MJ field range (Texas mean about 1.95, Brazil 1.28); harvest index on dry pods (Texas mean 0.36, Brazil 0.41)
     rue: 1.5
     harvest_index: 0.4
+    harvest_product: pods
     cover_max: 0.75
     residue_cover: 0.2
     rainfed_kharif: true

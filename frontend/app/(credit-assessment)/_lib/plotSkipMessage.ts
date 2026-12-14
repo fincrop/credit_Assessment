@@ -50,7 +50,7 @@ export function monitoringAreaTooSmallMessages(
   const minHa =
     (ev?.thresholds?.min_pixels_hard ?? 15) * SENTINEL_PIXEL_HA;
 
-  let detail =
+  const detail =
     pv?.reason ||
     farm.data_sufficiency?.reason ||
     (typeof effective === 'number'

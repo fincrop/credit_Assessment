@@ -11,7 +11,7 @@ export function assignPlotKeysClient(
       .map((x) => String(x || '').trim())
       .filter(Boolean)
       .join('_');
-    let raw =
+    const raw =
       String(f.farm_id || '').trim() || survey || `plot_${i}`;
     let key = raw;
     if (seen.has(key)) key = `${raw}_${i}`;

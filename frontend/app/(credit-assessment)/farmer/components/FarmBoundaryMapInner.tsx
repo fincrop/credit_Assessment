@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, useCallback } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useCallback } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import '@geoman-io/leaflet-geoman-free';
@@ -37,11 +37,13 @@ export default function FarmBoundaryMapInner({
   const [coordVertices, setCoordVertices] = useState<[number, number][]>([]);
   const searchMarkerRef = useRef<L.CircleMarker | null>(null);
   const farmsRef = useRef(farms);
-  farmsRef.current = farms;
   const pendingRingRef = useRef<number[][] | null>(null);
-  pendingRingRef.current = pendingRing;
   const onBoundaryDrawnRef = useRef(onBoundaryDrawn);
-  onBoundaryDrawnRef.current = onBoundaryDrawn;
+  useLayoutEffect(() => {
+    farmsRef.current = farms;
+    pendingRingRef.current = pendingRing;
+    onBoundaryDrawnRef.current = onBoundaryDrawn;
+  });
 
   const nextPlotLabel = useCallback(() => {
     return `Plot ${farmsRef.current.length + 1}`;

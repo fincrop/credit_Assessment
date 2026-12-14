@@ -5,6 +5,7 @@ import type {
   AssessmentPayload,
   Diversification,
   FarmAssessment,
+  GatePenalties,
   ReasonCode,
   RiskCategory,
   TriState,
@@ -20,6 +21,8 @@ export interface RiskView {
   subIndices: Record<string, number>;
   weights: Record<string, number>;
   gate: number | null;
+  /** The gate's discounts and why (single-parcel runs; per plot see perFarm[].gate_penalties). */
+  gatePenalties?: GatePenalties | null;
   reasonCodes: ReasonCode[];
   weakSubIndices: string[];
   benefits: {
@@ -217,6 +220,7 @@ export function buildRiskView(data: AssessmentPayload | null | undefined): RiskV
     subIndices: orderSubs(subIndices),
     weights,
     gate,
+    gatePenalties: ra?.gate_penalties ?? null,
     reasonCodes,
     weakSubIndices,
     benefits: {

@@ -138,6 +138,8 @@ export interface ReportNarrative {
 export interface ReportMethodology {
   pipeline_version?: string | null;
   index_version?: string | null;
+  /** Vigour CVI method the cycles were scored with (cvi_green_v2 = greenness only); null on older runs. */
+  vigour_cvi_version?: string | null;
   signal_version?: string | null;
   satellite_provider?: string | null;
   cloud_mask_version?: string | null;

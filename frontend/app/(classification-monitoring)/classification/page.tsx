@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '../../components/providers/AuthProvider';
@@ -92,7 +92,9 @@ export default function ClassificationPage() {
   const pollRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const openedFromUrl = useRef(false);
   const inputsRef = useRef(inputs);
-  inputsRef.current = inputs;
+  useLayoutEffect(() => {
+    inputsRef.current = inputs;
+  });
 
   const activeJobId = result?.job_id || progress?.job_id || null;
 
@@ -132,7 +134,10 @@ export default function ClassificationPage() {
     }
   }, []);
 
-  const poll = useCallback(async (jobId: string) => {
+  // One status check; on a running job it schedules the next one (an inner function, so the
+  // callback never reads itself before it is declared).
+  const poll = useCallback((jobId: string) => {
+    const tick = async (): Promise<void> => {
     try {
       const res = await fetch(`/api/classification/status/${jobId}`, {
         credentials: 'include',
@@ -161,10 +166,12 @@ export default function ClassificationPage() {
         setError(data.error || 'Classification failed.');
         return;
       }
-      pollRef.current = setTimeout(() => void poll(jobId), 3000);
+      pollRef.current = setTimeout(() => void tick(), 3000);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Lost contact with the job.');
     }
+    };
+    return tick();
   }, [loadHistory]);
 
   const restoreContext = (item: ClassificationHistoryItem) => {

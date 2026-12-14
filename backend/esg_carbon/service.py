@@ -225,6 +225,16 @@ def requirement_matrix(store, project: EsgProject, framework: str) -> List[Dict[
     return rows
 
 
+def _boundary_status(store, parcel) -> Optional[Dict[str, Any]]:
+    """S18: the plot's latest boundary check. A wrong boundary weakens every check on the plot."""
+    repo = getattr(store, "boundary_checks", None)
+    c = repo.latest(parcel.parcel_id) if repo is not None else None
+    if c is None:
+        return None
+    return {"status": c.status, "review_stage": c.review_stage, "as_of": c.as_of.isoformat(),
+            "decision": c.decision, "boundary_version": parcel.boundary_version}
+
+
 def parcel_rows(store, project: EsgProject, framework: str, parcels: List[Any]) -> List[Dict[str, Any]]:
     """Per plot: every check's verdict and the worst risk, for the project's plot table and map."""
     evidence = store.esg_evidence.for_project(project.project_id, framework=framework)
@@ -243,6 +253,7 @@ def parcel_rows(store, project: EsgProject, framework: str, parcels: List[Any]) 
             "parcel_id": p.parcel_id, "name": p.external_ref or p.parcel_id, "area_ha": p.area_ha,
             "crop": p.declared_crop, "lgd": p.lgd.model_dump(exclude_none=True), "geometry": p.geometry,
             "risk": worst,
+            "boundary": _boundary_status(store, p),
             "checks": {k: {"evidence_id": v.evidence_id, "verdict": v.verdict, "risk": (v.result or {}).get("risk"),
                            "summary": (v.result or {}).get("summary"), "status": v.status,
                            "created_at": v.created_at.isoformat()} for k, v in checks.items()},

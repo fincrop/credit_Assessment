@@ -13,7 +13,7 @@ from datetime import date, timedelta
 import numpy as np
 import pytest
 
-from src.models import WeatherDay
+from src.raster.weather import WeatherDay
 from src.raster import engine, reference
 from src.raster.grid import field_masks, grid_for
 from src.raster.stack import SceneStack

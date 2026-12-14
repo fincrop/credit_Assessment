@@ -12,3 +12,15 @@ seasons:
       note: "Gujarat: sowing by 31 Oct reduces wilt (AAU 1994); trials span 20 Oct - 5 Dec (Haryana). No Saurashtra source yet"
       sow_months: [10, 12]
       onset_anchor: false
+    risk_rules:
+      - id: CMN-BLIGHT
+        source: AGRIS-CUMIN-BLIGHT-GJ
+        status: draft
+        note: "Gujarat field conditions favouring Alternaria blight after flowering: Tmax 29-35.5 C, Tmin 9.6-19.7 C, morning RH above 60 % (the source also reports 8-10 h bright sunshine). The engine has daily mean RH, which runs below morning RH, so this rule fires less often than the source condition"
+        kind: disease_risk_window
+        agent: alternaria blight
+        stages: [reproductive, fill]
+        day: {tmax_min: 29, tmax_max: 35.5, tmin_min: 9.6, tmin_max: 19.7, rh_min: 60}
+        min_run_days: 2
+        high_run_days: 4
+        expires_days: 7

@@ -20,13 +20,25 @@ interface LocItem {
 
 export function LocationSelector({ value, onChange, optional = false, fillHeight = false }: Props) {
   const [states, setStates] = useState<LocItem[]>([]);
-  const [districts, setDistricts] = useState<LocItem[]>([]);
-  const [talukas, setTalukas] = useState<LocItem[]>([]);
-  const [villages, setVillages] = useState<LocItem[]>([]);
+  // Each list remembers the code it was fetched for: it is loading while that differs from
+  // the current code, and empty when there is no code. A list stays on screen while the next loads.
+  const [districtRes, setDistrictRes] = useState<{ key: string; items: LocItem[] }>({ key: '', items: [] });
+  const [talukaRes, setTalukaRes] = useState<{ key: string; items: LocItem[]; source: string }>({ key: '', items: [], source: '' });
+  const [villageRes, setVillageRes] = useState<{ key: string; items: LocItem[] }>({ key: '', items: [] });
   const [villageQ, setVillageQ] = useState('');
-  const [loading, setLoading] = useState<string | null>(null);
   const [geoMsg, setGeoMsg] = useState<string | null>(null);
-  const [talukaSource, setTalukaSource] = useState<string>('');
+
+  const stateCode = value.state?.lgd_code ?? '';
+  const districtCode = value.district?.lgd_code ?? '';
+  const talukaCode = value.taluka?.lgd_code ?? '';
+  const villageKey = talukaCode || districtCode ? `${talukaCode ? `t:${talukaCode}` : `d:${districtCode}`}|${villageQ}` : '';
+  const districts = stateCode ? districtRes.items : [];
+  const talukas = districtCode ? talukaRes.items : [];
+  const talukaSource = districtCode ? talukaRes.source : '';
+  const villages = villageKey ? villageRes.items : [];
+  const loading = stateCode && districtRes.key !== stateCode ? 'districts'
+    : districtCode && talukaRes.key !== districtCode ? 'talukas'
+      : villageKey && villageRes.key !== villageKey ? 'villages' : null;
 
   useEffect(() => {
     fetch('/api/location/states')
@@ -36,53 +48,40 @@ export function LocationSelector({ value, onChange, optional = false, fillHeight
   }, []);
 
   useEffect(() => {
-    if (!value.state?.lgd_code) {
-      setDistricts([]);
-      return;
-    }
-    setLoading('districts');
-    fetch(`/api/location/districts?state_code=${encodeURIComponent(value.state.lgd_code)}`)
+    if (!stateCode) return;
+    let live = true;
+    fetch(`/api/location/districts?state_code=${encodeURIComponent(stateCode)}`)
       .then((r) => r.json())
-      .then((d) => setDistricts(d.districts || []))
-      .catch(() => setDistricts([]))
-      .finally(() => setLoading(null));
-  }, [value.state?.lgd_code]);
+      .then((d) => live && setDistrictRes({ key: stateCode, items: d.districts || [] }))
+      .catch(() => live && setDistrictRes({ key: stateCode, items: [] }));
+    return () => { live = false; };
+  }, [stateCode]);
 
   useEffect(() => {
-    if (!value.district?.lgd_code) {
-      setTalukas([]);
-      return;
-    }
-    setLoading('talukas');
-    fetch(`/api/location/talukas?district_code=${encodeURIComponent(value.district.lgd_code)}`)
+    if (!districtCode) return;
+    let live = true;
+    fetch(`/api/location/talukas?district_code=${encodeURIComponent(districtCode)}`)
       .then((r) => r.json())
-      .then((d) => {
-        setTalukas(d.talukas || []);
-        setTalukaSource(d.source || '');
-      })
-      .catch(() => setTalukas([]))
-      .finally(() => setLoading(null));
-  }, [value.district?.lgd_code]);
+      .then((d) => live && setTalukaRes({ key: districtCode, items: d.talukas || [], source: d.source || '' }))
+      .catch(() => live && setTalukaRes((cur) => ({ key: districtCode, items: [], source: cur.source })));
+    return () => { live = false; };
+  }, [districtCode]);
 
   useEffect(() => {
-    if (!value.taluka?.lgd_code && !value.district?.lgd_code) {
-      setVillages([]);
-      return;
-    }
+    if (!villageKey) return;
+    let live = true;
     const t = setTimeout(() => {
-      setLoading('villages');
       const params = new URLSearchParams();
-      if (value.taluka?.lgd_code) params.set('taluka_code', value.taluka.lgd_code);
-      else if (value.district?.lgd_code) params.set('district_code', value.district.lgd_code);
+      if (talukaCode) params.set('taluka_code', talukaCode);
+      else params.set('district_code', districtCode);
       if (villageQ) params.set('q', villageQ);
       fetch(`/api/location/villages?${params}`)
         .then((r) => r.json())
-        .then((d) => setVillages(d.villages || []))
-        .catch(() => setVillages([]))
-        .finally(() => setLoading(null));
+        .then((d) => live && setVillageRes({ key: villageKey, items: d.villages || [] }))
+        .catch(() => live && setVillageRes({ key: villageKey, items: [] }));
     }, 250);
-    return () => clearTimeout(t);
-  }, [value.taluka?.lgd_code, value.district?.lgd_code, villageQ]);
+    return () => { live = false; clearTimeout(t); };
+  }, [villageKey, talukaCode, districtCode, villageQ]);
 
   const pick = useCallback(
     (level: keyof FarmerLocation, item: LgdSelection | null) => {

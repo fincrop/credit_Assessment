@@ -25,6 +25,11 @@ import { CropSelect } from '../_components/CropSelect';
 import {
   BTN_PRIMARY, BTN_SECONDARY, HealthPill, LOOK_STYLE, StatusBadge, daysBetween, farmName, fmtDate, sentenceCase, todayIso,
 } from '../_components/ui';
+import { BoundaryStatusChip } from '../../components/boundary/BoundaryReview';
+import { BoundaryReviewsBanner } from '../_components/BoundaryReviewsBanner';
+
+/** Boundary findings worth a chip in the list (S18); gates such as too_early are not. */
+const BOUNDARY_FINDINGS = new Set(['mixed_sowing', 'foreign_area', 'extends_beyond', 'displaced', 'mismatch']);
 import { fmApi, postJson } from '../_lib/api';
 import {
   SOWING_DATE_LABELS,
@@ -155,8 +160,8 @@ export default function FarmMonitoringPage() {
   const [cropsLoading, setCropsLoading] = useState(true);
   const [areas, setAreas] = useState<AreaOfInterest[]>([]);
   const [form, setForm] = useState(EMPTY_FORM);
-  const [place, setPlace] = useState<DetectedPlace>(EMPTY_PLACE);
-  const [locating, setLocating] = useState(false);
+  const [placeState, setPlace] = useState<DetectedPlace>(EMPTY_PLACE);
+  const [locatedFor, setLocatedFor] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const isAdmin = normalizeRole(user?.role) === 'super_admin';
@@ -181,6 +186,7 @@ export default function FarmMonitoringPage() {
 
   useEffect(() => {
     if (!user) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loads from the API when the page opens: syncing with the server is what this effect is for
     void loadParcels();
     if (isAdmin) void fmApi<StorageStatus>('storage').then(setStorage).catch(() => setStorage(null));
     void fmApi<{ crops: CropOption[] }>('crops')
@@ -192,13 +198,12 @@ export default function FarmMonitoringPage() {
   // Location comes from the boundary itself: the centre of the drawn / uploaded farm.
   const boundary = areas[0] ?? null;
   const centroidKey = boundary ? `${boundary.centroid.lat.toFixed(5)},${boundary.centroid.lng.toFixed(5)}` : '';
+  // No boundary, no place; locating until the place of this boundary's centre has come back.
+  const place = boundary ? placeState : EMPTY_PLACE;
+  const locating = Boolean(boundary) && locatedFor !== centroidKey;
   useEffect(() => {
-    if (!boundary) {
-      setPlace(EMPTY_PLACE);
-      return;
-    }
+    if (!boundary) return;
     let cancelled = false;
-    setLocating(true);
     void fillLocationFromCoords(boundary.centroid.lat, boundary.centroid.lng, {
       state: null,
       district: null,
@@ -216,7 +221,7 @@ export default function FarmMonitoringPage() {
         });
       })
       .finally(() => {
-        if (!cancelled) setLocating(false);
+        if (!cancelled) setLocatedFor(centroidKey);
       });
     return () => {
       cancelled = true;
@@ -243,7 +248,6 @@ export default function FarmMonitoringPage() {
     }
     const want = plot.crop?.toLowerCase();
     const crop = want ? crops.find((c) => [c.name, ...c.aliases].some((n) => n.toLowerCase() === want))?.name ?? '' : '';
-    const who = farmer.name || farmer.farmer_id;
     setForm((f) => ({
       ...f,
       name: farmer.name || '',
@@ -417,6 +421,7 @@ export default function FarmMonitoringPage() {
 
       {error && <p className="rounded-lg bg-bad-bg px-4 py-3 text-sm text-bad">{error}</p>}
       {busy && <p className="rounded-lg bg-warn-bg px-4 py-3 text-sm text-warn">{busy}</p>}
+      {mode === 'list' && <BoundaryReviewsBanner />}
 
       {mode === 'list' && (
         <section aria-label="Summary" className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(170px,1fr))]">
@@ -626,6 +631,9 @@ function FarmRow({ p, today, onHover, onOpen }: {
         {p.status !== 'active' ? <StatusBadge status={p.status} />
           : s === undefined ? <span className="text-ink-muted">—</span>
             : <HealthPill health={s?.health} villageContext={s?.village_context} monitored={!!s?.monitored} />}
+        {s?.boundary?.status && s.boundary.status !== 'consistent' && BOUNDARY_FINDINGS.has(s.boundary.status) && (
+          <div className="mt-1"><BoundaryStatusChip status={s.boundary.status} stage={s.boundary.review_stage} /></div>
+        )}
       </td>
       <td className="px-3 py-2.5">
         {s ? (

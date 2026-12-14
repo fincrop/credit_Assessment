@@ -19,6 +19,10 @@ COLLECTIONS = {
     "baselines": "village_baselines",
     "esg_projects": "esg_projects",
     "esg_evidence": "esg_evidence",
+    "webhooks": "webhooks",
+    "webhook_deliveries": "webhook_deliveries",
+    "boundary_checks": "boundary_checks",
+    "boundary_versions": "boundary_versions",
 }
 
 
@@ -86,6 +90,13 @@ def ensure_indexes(db: Any) -> None:
     db[COLLECTIONS["esg_projects"]].create_index([("tenant", 1), ("org_id", 1)], name="tenant_org")
     db[COLLECTIONS["esg_evidence"]].create_index([("project_id", 1), ("framework", 1), ("parcel_id", 1), ("check", 1)],
                                                  name="project_framework_parcel_check")
+    db[COLLECTIONS["webhooks"]].create_index([("tenant", 1), ("active", 1)], name="tenant_active")
+    db[COLLECTIONS["webhook_deliveries"]].create_index([("tenant", 1), ("status", 1), ("updated_at", -1)],
+                                                       name="tenant_status_updated")
+    db[COLLECTIONS["boundary_checks"]].create_index([("subject_id", 1), ("as_of", -1)], name="subject_asof")
+    db[COLLECTIONS["boundary_checks"]].create_index([("tenant", 1), ("review_stage", 1), ("decision", 1)],
+                                                    name="review_queue")
+    db[COLLECTIONS["boundary_versions"]].create_index([("parcel_id", 1), ("version", 1)], name="parcel_version")
 
 
 def connect(uri: str, database: str) -> Any:

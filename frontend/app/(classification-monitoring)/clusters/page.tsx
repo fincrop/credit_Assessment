@@ -59,11 +59,12 @@ export default function ClusterPage() {
   const router = useRouter();
   const scope = useScope();
   const [tab, setTab] = useState<Tab>('regions');
-  const [lens, setLens] = useState<Lens>('health');
+  const [lensChoice, setLens] = useState<Lens>('health');
   const [crop, setCrop] = useState('');
   const [data, setData] = useState<Payload | null>(null);
-  const [busy, setBusy] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  // Loading and errors belong to one query: busy until that query has answered.
+  const [doneFor, setDoneFor] = useState<string | null>(null);
+  const [failure, setFailure] = useState<{ key: string; message: string } | null>(null);
   const [picked, setPicked] = useState<string[]>([]);
 
   useEffect(() => {
@@ -72,36 +73,45 @@ export default function ClusterPage() {
 
   const stateName = scope.state?.name ?? '';
   const districtName = scope.district?.name ?? '';
-  useEffect(() => {
-    if (!user || tab !== 'regions') return;
-    let cancelled = false;
-    setBusy(true);
-    setError(null);
+  const query = (() => {
     const qs = new URLSearchParams();
     if (stateName) qs.set('state', stateName);
     if (districtName) qs.set('district', districtName);
     if (crop) qs.set('crop', crop);
-    fetch(`/api/clusters/regions?${qs}`, { credentials: 'include' })
+    return qs.toString();
+  })();
+  const busy = doneFor !== query;
+  const error = failure?.key === query ? failure.message : null;
+  useEffect(() => {
+    if (!user || tab !== 'regions') return;
+    let cancelled = false;
+    fetch(`/api/clusters/regions?${query}`, { credentials: 'include' })
       .then(async (res) => {
         const body = await res.json();
         if (!res.ok) throw new Error(body.error || 'Could not load the regions');
-        if (!cancelled) setData(body as Payload);
+        if (!cancelled) {
+          setData(body as Payload);
+          setFailure(null);
+        }
       })
-      .catch((e) => !cancelled && setError(e instanceof Error ? e.message : 'Could not load the regions'))
-      .finally(() => !cancelled && setBusy(false));
+      .catch((e) => !cancelled && setFailure({ key: query, message: e instanceof Error ? e.message : 'Could not load the regions' }))
+      .finally(() => !cancelled && setDoneFor(query));
     return () => {
       cancelled = true;
     };
-  }, [user, tab, stateName, districtName, crop]);
+  }, [user, tab, query]);
 
-  // A new level or crop is a new comparison.
-  useEffect(() => setPicked([]), [stateName, districtName, crop]);
+  // A new level or crop is a new comparison (reset while rendering, not in an effect).
+  const [pickedFor, setPickedFor] = useState(query);
+  if (pickedFor !== query) {
+    setPickedFor(query);
+    setPicked([]);
+  }
 
   const hasCredit = !!data?.sources.credit?.available;
   const hasFarm = !!data?.sources.farm?.available;
-  useEffect(() => {
-    if (lens === 'credit' && data && !hasCredit) setLens('health');
-  }, [lens, data, hasCredit]);
+  // The credit lens needs credit data: shown as health while there is none.
+  const lens: Lens = lensChoice === 'credit' && data && !hasCredit ? 'health' : lensChoice;
 
   const stageOrder = useMemo(() => {
     if (!data) return [];

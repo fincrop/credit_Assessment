@@ -29,9 +29,11 @@ REFERENCE_DIR = Path(__file__).resolve().parent / "reference"
 
 TEMPLATES = {
     "official_crop_shares": ["level", "name", "state", "crop", "area_ha", "season", "year", "source"],
-    "district_yields": ["district", "crop", "year", "yield_t_ha", "source"],
+    "district_yields": ["state", "district", "crop", "year", "yield_t_ha", "source", "note"],
     "sowing_progress": ["state", "district", "crop", "week_ending", "cumulative_sown_pct", "source"],
 }
+# Columns a template carries but a loaded table may leave out (tables filled before they were added).
+OPTIONAL = {"district_yields": {"state", "note"}}
 
 NON_CROP_CLASSES = {"Fallow", "Abstained", "Other/Abstained", "Non-crop", "Unclear",
                     "Unknown", "Insufficient_evidence", "Out_of_support"}
@@ -60,7 +62,7 @@ def load_table(name: str, ref_dir: Union[str, Path, None] = None,
         table = pd.read_csv(p, dtype=str, keep_default_na=False)
     df = table.copy()
     df.columns = [c.strip() for c in df.columns]
-    missing = [c for c in cols if c not in df.columns]
+    missing = [c for c in cols if c not in df.columns and c not in OPTIONAL.get(name, set())]
     if missing:
         return df, "invalid", f"{name}: missing columns {missing}"
     df = df[~df.apply(lambda r: all(is_blank(v) for v in r), axis=1)]

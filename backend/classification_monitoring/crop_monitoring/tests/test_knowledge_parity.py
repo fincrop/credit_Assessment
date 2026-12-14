@@ -5,14 +5,20 @@ sowing model, library priors and crop calendar use today must come back
 unchanged. When WP1.7 routes the engine through the library, this is what keeps
 Marathwada output byte-identical. If a constant is changed on purpose, change
 the pack too; if a pack is changed, this test says which constant moved.
+
+The point engine's library priors were frozen to tests/golden/legacy_library_priors.json
+when the point engine was retired (P4, Dec 2026); the parity check reads that file.
 """
 from __future__ import annotations
+
+import json
+from pathlib import Path
 
 import pytest
 
 pytest.importorskip("fi_core.knowledge")
 
-from src import library as lib  # noqa: E402  (bootstrap: backend on sys.path)
+import src._bootstrap  # noqa: E402,F401  (backend on sys.path)
 from crop_analysis.crop_calendar import CALENDAR, PERENNIAL  # noqa: E402
 from fi_core.knowledge import LEGACY_DEFAULT_ZONE, default_library  # noqa: E402
 from src.raster import engine as eng  # noqa: E402
@@ -20,10 +26,12 @@ from src.raster import reference as rf  # noqa: E402
 from src.raster import sowing as sw  # noqa: E402
 
 LIB = default_library()
+LEGACY = json.loads((Path(__file__).parent / "golden" / "legacy_library_priors.json").read_text(encoding="utf-8"))
+PRIORS = LEGACY["priors"]
 
 
 def _season_for(crop: str) -> str:
-    if crop in PERENNIAL or lib.get_prior(crop).perennial:
+    if crop in PERENNIAL or (crop in PRIORS and PRIORS[crop]["perennial"]):
         return "perennial"
     return CALENDAR[crop][0].name
 
@@ -44,21 +52,18 @@ def test_calendar_windows(crop):
             assert tuple(cal["monitor_start"]) == eng.SEASON_START[w.name]
 
 
-@pytest.mark.parametrize("crop", sorted(set(lib.PRIORS) & (set(CALENDAR) | PERENNIAL)))
+@pytest.mark.parametrize("crop", sorted(PRIORS))
 def test_priors(crop):
-    p = lib.get_prior(crop)
+    p = PRIORS[crop]
     r = _resolve(crop, _season_for(crop))
     st, cal, phy = r.block("stages"), r.block("calendar"), r.block("physiology")
-    assert tuple(tuple(b) for b in st["bands"]) == p.stages
-    assert (st["base_temp_c"], st["opt_temp_c"], st["ceiling_temp_c"], st["heat_tmax_c"]) == \
-        (p.base_temp, p.opt_temp, p.ceiling_temp, p.heat_tmax)
-    assert (st["emergence_ndvi"], st["emergence_lag_days"], st["tau_peak"]) == \
-        (p.emergence_ndvi, p.emergence_lag, p.tau_peak)
-    assert tuple(cal["season_days"]) == (p.min_days, p.typical_days, p.max_days)
-    assert (phy["rue"], phy["harvest_index"], phy["cover_max"], phy["residue_cover"],
-            phy["rainfed_kharif"], phy["perennial"]) == \
-        (p.rue, p.hi, p.cover_max, p.residue_cover, p.rainfed_kharif, p.perennial)
-    assert r.block("yield_prior")["default_t_ha"] == lib.default_yield(crop)
+    assert [list(b) for b in st["bands"]] == p["stages"]
+    assert [st["base_temp_c"], st["opt_temp_c"], st["ceiling_temp_c"], st["heat_tmax_c"]] == p["temps"]
+    assert [st["emergence_ndvi"], st["emergence_lag_days"], st["tau_peak"]] == p["emergence"]
+    assert list(cal["season_days"]) == p["season_days"]
+    assert [phy["rue"], phy["harvest_index"], phy["cover_max"], phy["residue_cover"],
+            phy["rainfed_kharif"], phy["perennial"]] == p["physiology"]
+    assert r.block("yield_prior")["default_t_ha"] == p["default_t_ha"]
 
 
 @pytest.mark.parametrize("crop", sorted(rf.load_curves()))

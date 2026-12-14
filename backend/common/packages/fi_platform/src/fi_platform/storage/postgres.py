@@ -36,6 +36,10 @@ TABLES = {
     "baselines": "village_baselines",
     "esg_projects": "esg_projects",
     "esg_evidence": "esg_evidence",
+    "webhooks": "webhooks",
+    "webhook_deliveries": "webhook_deliveries",
+    "boundary_checks": "boundary_checks",
+    "boundary_versions": "boundary_versions",
 }
 
 _INDEXES = {
@@ -73,6 +77,21 @@ _INDEXES = {
     "esg_evidence": [
         "CREATE INDEX IF NOT EXISTS esg_evidence_project ON esg_evidence "
         "((doc->>'project_id'), (doc->>'framework'), (doc->>'parcel_id'), (doc->>'check'))",
+    ],
+    "webhooks": [
+        "CREATE INDEX IF NOT EXISTS webhooks_tenant ON webhooks ((doc->>'tenant'), (doc->>'active'))",
+    ],
+    "webhook_deliveries": [
+        "CREATE INDEX IF NOT EXISTS webhook_deliveries_tenant ON webhook_deliveries "
+        "((doc->>'tenant'), (doc->>'status'), (doc->>'updated_at'))",
+    ],
+    "boundary_checks": [
+        "CREATE INDEX IF NOT EXISTS boundary_checks_subject ON boundary_checks ((doc->>'subject_id'), (doc->>'as_of'))",
+        "CREATE INDEX IF NOT EXISTS boundary_checks_review ON boundary_checks "
+        "((doc->>'tenant'), (doc->>'review_stage'), (doc->>'decision'))",
+    ],
+    "boundary_versions": [
+        "CREATE INDEX IF NOT EXISTS boundary_versions_parcel ON boundary_versions ((doc->>'parcel_id'), (doc->'version'))",
     ],
     "parcel_rasters": [
         "CREATE INDEX IF NOT EXISTS parcel_rasters_product_date ON parcel_rasters "

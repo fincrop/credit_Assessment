@@ -12,6 +12,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../components/providers/AuthProvider';
+import { WebhooksSection } from './WebhooksSection';
 import { ASSIGNABLE_ROLES, ROLE_LABELS, normalizeRole, type Role } from '../lib/access';
 
 interface Org {
@@ -83,6 +84,7 @@ export default function AdminPage() {
   }, []);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loads from the API when the page opens: syncing with the server is what this effect is for
     if (user) void load();
   }, [user, load]);
 
@@ -303,6 +305,8 @@ export default function AdminPage() {
           </div>
         </section>
       </div>
+
+      <WebhooksSection />
     </div>
   );
 }

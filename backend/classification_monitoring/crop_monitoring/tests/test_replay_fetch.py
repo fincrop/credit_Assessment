@@ -8,7 +8,7 @@ from datetime import date
 
 import numpy as np
 
-from src.models import WeatherDay
+from src.raster.weather import WeatherDay
 from src.raster import fetch
 from src.raster.grid import Grid
 

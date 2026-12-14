@@ -64,13 +64,19 @@ function ShellFrame({
 
   useEffect(() => {
     try {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- reads browser storage after hydration; reading it while rendering would not match the server render
       setCollapsed(window.localStorage.getItem(COLLAPSE_KEY) === '1');
     } catch {
       /* ignore */
     }
   }, []);
 
-  useEffect(() => setDrawer(false), [pathname]);
+  // A new page closes the mobile drawer (reset while rendering, not in an effect).
+  const [drawerPath, setDrawerPath] = useState(pathname);
+  if (drawerPath !== pathname) {
+    setDrawerPath(pathname);
+    setDrawer(false);
+  }
 
   const toggleCollapsed = () => {
     setCollapsed((c) => {
@@ -303,7 +309,6 @@ function UserMenu({ role, userName, initials }: { role: Role; userName: string; 
 
   useEffect(() => {
     if (!open) return;
-    setAgri(hasAgriStackSession() ? readSessionCreds()?.username ?? null : null);
     const onDown = (e: MouseEvent) => {
       if (boxRef.current && !boxRef.current.contains(e.target as Node)) setOpen(false);
     };
@@ -320,7 +325,12 @@ function UserMenu({ role, userName, initials }: { role: Role; userName: string; 
 
   return (
     <div ref={boxRef} className="relative">
-      <button type="button" onClick={() => setOpen((v) => !v)} aria-haspopup="menu" aria-expanded={open}
+      <button type="button" aria-haspopup="menu" aria-expanded={open}
+              onClick={() => {
+                // Read the AgriStack session as the menu opens: it lives in browser storage.
+                if (!open) setAgri(hasAgriStackSession() ? readSessionCreds()?.username ?? null : null);
+                setOpen((v) => !v);
+              }}
               className="flex items-center gap-2.5 rounded-xl py-1 pl-2 pr-1.5 hover:bg-paper">
         <span className="hidden flex-col items-end leading-tight sm:flex">
           <span className="text-[13px] font-medium text-ink">{userName}</span>
@@ -390,7 +400,8 @@ function ScopePicker() {
   const scope = useScope();
   const [open, setOpen] = useState(false);
   const [states, setStates] = useState<LgdState[]>([]);
-  const [districts, setDistricts] = useState<LgdDistrict[]>([]);
+  const [stateDistricts, setDistricts] = useState<LgdDistrict[]>([]);
+  const districts = scope.state ? stateDistricts : [];
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -402,10 +413,7 @@ function ScopePicker() {
   }, [open, states.length]);
 
   useEffect(() => {
-    if (!scope.state) {
-      setDistricts([]);
-      return;
-    }
+    if (!scope.state) return;
     fetch(`/api/location/districts?state_code=${encodeURIComponent(scope.state.code)}`)
       .then((r) => r.json())
       .then((d) => setDistricts(Array.isArray(d.districts) ? d.districts : []))

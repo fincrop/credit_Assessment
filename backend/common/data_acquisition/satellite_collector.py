@@ -1123,8 +1123,10 @@ class SatelliteDataCollector:
                 "(RED - BLUE) / (RE2 + 1e-6)",
                 {"RED": RED, "BLUE": BLUE, "RE2": RE2},
             ).rename("PSRI")
-            # LSWI shares NDMI's formula (NIR,SWIR1) but is carried with water semantics.
-            lswi = masked.normalizedDifference(["B8", "B11"]).rename("LSWI")
+            # LSWI is NDMI's formula (NIR, SWIR1): one band, carried under both names. NDMI no
+            # longer enters the vigour CVI (cvi_green_v2); LSWI drives the water-stress events
+            # and stays an input of the tier1 crop classifier (LSWI_mean).
+            lswi = ndmi.rename("LSWI")
             msavi2 = masked.expression(
                 "(2 * NIR + 1 - sqrt((2 * NIR + 1) ** 2 - 8 * (NIR - RED))) / 2",
                 {"NIR": NIR, "RED": RED},

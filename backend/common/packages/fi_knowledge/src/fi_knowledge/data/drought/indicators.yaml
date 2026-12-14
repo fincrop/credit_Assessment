@@ -1,0 +1,73 @@
+# Village drought panel (S3 + S13, docs/deep-research-report-reviewed.md section 10.3).
+#
+# One status per indicator: normal / watch / alert. Indicators are never merged into one
+# drought score. Rainfall and SPI are exposure; VCI, soil water and MAI are impact signals.
+# Structure follows India's drought manual (rainfall first, then impact indicators).
+#
+# direction: "below" = lower is drier (alert when value <= alert, watch when <= watch);
+#            "above" = higher is drier (alert when value >= alert, watch when >= watch).
+# status: draft until an agronomist / the official manual tables confirm the cut-offs.
+indicators:
+  rain_deviation_pct:
+    label: Rainfall since season start vs 1991-2020 normal
+    unit: "%"
+    direction: below
+    watch: -20
+    alert: -60
+    source: IMD-RAIN-CATEGORIES+INDIA-DROUGHT-MANUAL-2016
+    status: draft
+    note: IMD departure categories (deficient -20 to -59 %, large deficient -60 % or less)
+  spi_1:
+    label: SPI, last 30 days
+    unit: SPI
+    direction: below
+    watch: -1.0
+    alert: -1.5
+    source: MCKEE-1993-SPI+INDIA-DROUGHT-MANUAL-2016
+    status: draft
+    note: McKee categories (moderately dry -1.0, severely dry -1.5)
+  spi_3:
+    label: SPI, last 90 days
+    unit: SPI
+    direction: below
+    watch: -1.0
+    alert: -1.5
+    source: MCKEE-1993-SPI+INDIA-DROUGHT-MANUAL-2016
+    status: draft
+    note: McKee categories (moderately dry -1.0, severely dry -1.5)
+  dry_spell_days:
+    label: Longest dry spell this season (days under 2.5 mm)
+    unit: days
+    direction: above
+    watch: 14
+    alert: 21
+    source: INDIA-DROUGHT-MANUAL-2016
+    status: draft
+    note: The manual treats a dry spell of three weeks or more as a drought trigger; two weeks is a watch here
+  vci_pct:
+    label: Vegetation Condition Index (village cropland vs its own past seasons)
+    unit: "%"
+    direction: below
+    watch: 40
+    alert: 25
+    source: KOGAN-1995-VCI+INDIA-DROUGHT-MANUAL-2016
+    status: draft
+    note: VCI below about 35-40 % indicates drought (Kogan); 25 % is the severe band used here
+  soil_water_pct:
+    label: Root-zone water, share of capacity (village water balance)
+    unit: "%"
+    direction: below
+    watch: 40
+    alert: 20
+    source: INDIA-DROUGHT-MANUAL-2016
+    status: template
+    note: Generic plant-available-water bands; the engine's stress module treats 40 % as the deficit level
+  mai_pct:
+    label: Moisture adequacy, last 4 weeks (actual / crop water demand)
+    unit: "%"
+    direction: below
+    watch: 75
+    alert: 50
+    source: INDIA-DROUGHT-MANUAL-2016
+    status: draft
+    note: Manual MAI bands (51-75 mild, 26-50 moderate, 0-25 severe); 50 % or less is alert here

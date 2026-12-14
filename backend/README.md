@@ -36,7 +36,7 @@ backend/
     scripts/devtools/  tests/
 
   classification_monitoring/   3. CLASSIFICATION & MONITORING
-    api.py                 /v1/jobs/classify  /v1/jobs/monitor  /v1/monitor
+    api.py                 /v1/jobs/classify  /v1/jobs/monitor
     classification/        area classifier, cadastral alignment
     classification_runner.py  classification_export.py  monitoring_runner.py  monitoring_export.py
     crop_monitoring/       raster monitoring engine (imported as `src.raster...`; own tests)

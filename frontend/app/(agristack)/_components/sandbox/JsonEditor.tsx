@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useMemo, useRef } from 'react';
 
 interface JsonEditorProps {
     value: string;
@@ -40,13 +40,9 @@ function highlightJson(json: string): string {
 }
 
 export default function JsonEditor({ value, onChange, readOnly = false }: JsonEditorProps) {
-    const [lines, setLines] = useState<string[]>([]);
+    const lines = useMemo(() => value.split('\n'), [value]);
     const textareaRef = useRef<HTMLTextAreaElement>(null);
     const highlightRef = useRef<HTMLPreElement>(null);
-
-    useEffect(() => {
-        setLines(value.split('\n'));
-    }, [value]);
 
     const handleChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
         onChange(e.target.value);

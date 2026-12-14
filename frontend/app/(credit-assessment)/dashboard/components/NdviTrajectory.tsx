@@ -471,7 +471,7 @@ export function NdviTrajectory({
     );
 
     return { x, y, points, runs, gaps, usedSources, baselineY: H - PAD.bottom, dates };
-  }, [trajectory, H]);
+  }, [trajectory, H, PAD.top, PAD.right, PAD.bottom, PAD.left]);
 
   if (!model) {
     if (overview) {

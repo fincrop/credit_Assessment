@@ -1,0 +1,79 @@
+{
+  "villages": 114,
+  "parcel_series": 6566,
+  "scenes": 93350,
+  "a": -0.0324,
+  "b": 0.9262,
+  "r_old_green": 0.9955,
+  "variants": {
+    "old": {
+      "health_median": 61.1,
+      "yield_median": 75.1,
+      "health_shift_p10_p50_p90": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "yield_shift_p10_p50_p90": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "health_abs_shift_gt5_share": 0.0,
+      "components_median": {
+        "arc_score": 12.1,
+        "biomass_score": 16.7,
+        "stability_score": 20.0,
+        "momentum_score": 6.9,
+        "canopy_score": 4.0
+      },
+      "rank_corr_health_vs_old": 1.0
+    },
+    "new_calibrated": {
+      "health_median": 61.1,
+      "yield_median": 75.8,
+      "health_shift_p10_p50_p90": [
+        -1.7,
+        0.0,
+        1.8
+      ],
+      "yield_shift_p10_p50_p90": [
+        -1.9,
+        0.0,
+        3.1
+      ],
+      "health_abs_shift_gt5_share": 0.004,
+      "components_median": {
+        "arc_score": 12.0,
+        "biomass_score": 16.7,
+        "stability_score": 20.0,
+        "momentum_score": 6.9,
+        "canopy_score": 4.0
+      },
+      "rank_corr_health_vs_old": 0.9951
+    },
+    "new_uncalibrated": {
+      "health_median": 65.4,
+      "yield_median": 81.6,
+      "health_shift_p10_p50_p90": [
+        1.7,
+        4.0,
+        6.4
+      ],
+      "yield_shift_p10_p50_p90": [
+        -5.2,
+        4.9,
+        15.1
+      ],
+      "health_abs_shift_gt5_share": 0.269,
+      "components_median": {
+        "arc_score": 12.6,
+        "biomass_score": 19.3,
+        "stability_score": 20.0,
+        "momentum_score": 7.2,
+        "canopy_score": 4.5
+      },
+      "rank_corr_health_vs_old": 0.9916
+    }
+  }
+}

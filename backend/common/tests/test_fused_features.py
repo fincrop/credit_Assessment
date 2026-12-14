@@ -68,15 +68,16 @@ def test_radar_only_field_still_gets_a_curve():
     assert np.isfinite(f["ndvi_max"]) and f["ndvi_max"] > 0.5
 
 
-def test_levels_are_relative_to_the_field_floor():
+def test_radar_levels_are_absolute_as_the_live_bundle_expects():
+    # The live bundle (crop_classifier_fused_v3) is trained on absolute levels; the
+    # relative-to-floor rewrite (fused_v4) scored worse and was dropped (module note).
+    # So a uniform +1.5 dB offset moves each VH step by exactly 1.5 dB.
     s1, refl = _series()
     f, _ = ff.build(s1, refl, YEAR, IMP, as_of=date(YEAR, 10, 1))
-    # A uniform offset (a brighter background, a tree-lined bund) leaves the
-    # model inputs unchanged.
     s1b = [{**r, "VH": r["VH"] + 1.5, "VV": r["VV"] + 1.5} for r in s1]
     fb, _ = ff.build(s1b, refl, YEAR, IMP, as_of=date(YEAR, 10, 1))
     for k in (3, 8, 12):
-        assert abs(f[f"vh_{k:02d}"] - fb[f"vh_{k:02d}"]) < 1e-6
+        assert abs((fb[f"vh_{k:02d}"] - f[f"vh_{k:02d}"]) - 1.5) < 1e-6
     assert "ndvi_max" not in ff.feature_names() and "ndvi_min_pre" not in ff.feature_names()
     assert f["ndvi_max"] > 0.5                    # still absolute in the dict (fallow test)
 

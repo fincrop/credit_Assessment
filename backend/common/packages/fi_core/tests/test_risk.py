@@ -92,7 +92,7 @@ def test_local_pack_retunes_one_rule_and_keeps_the_rest():
     })
     lib = Library(base.packs + [local], base.zones, base.aliases)
     rules = {r["id"]: r for r in lib.resolve("Cumin", zone_id="GJ-north-saurashtra", season="rabi").risk_rules}
-    assert set(rules) == {"CMN-BLIGHT", "CMN-APHID"}
+    assert set(rules) == {"CMN-BLIGHT", "CMN-APHID", "CMN-FROST"}          # CMN-FROST added in P3 (S5)
     assert rules["CMN-BLIGHT"]["scope"] == "zone:GJ-north-saurashtra" and rules["CMN-BLIGHT"]["min_run_days"] == 1
     assert rules["CMN-APHID"]["scope"] == "national:national"
     elsewhere = {r["id"]: r for r in lib.resolve("Cumin", state="Rajasthan", season="rabi").risk_rules}
@@ -106,6 +106,10 @@ def test_shipped_crop_rules_load_with_sources():
         rules = lib.resolve(crop, season=season).risk_rules
         assert rules, crop
         for r in rules:
-            assert r["status"] == "template" and r["source"]      # generic thresholds, not yet reviewed
+            # Not yet reviewed: generic templates, or sourced drafts (P3 heat / cold rules, Gujarat
+            # cumin blight). A draft must cite a real source, not only a generic template.
+            assert r["status"] in ("template", "draft") and r["source"], (crop, r["id"])
+            if r["status"] == "draft":
+                assert any(not s.startswith(("GEN-", "TEMPLATE-")) for s in r["source"].split("+")), r["id"]
     pbw = {r["id"]: r for r in lib.resolve("Cotton", season="kharif").risk_rules}["CTN-PINK-BOLLWORM"]
     assert "high_run_days" not in pbw                           # stage window, never "high"

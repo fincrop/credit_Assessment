@@ -331,6 +331,54 @@ def radar_emergence(dates: list[date], vh_db: np.ndarray, cr_db: np.ndarray,
     return None
 
 
+def radar_cue_sigma(gap_days: Optional[int]) -> float:
+    """Spread of the radar cue for one field (S9).
+
+    The canopy signature switched on somewhere between the last look before the
+    first canopy look and that look itself. A gap of g days adds a uniform
+    uncertainty of variance g^2 / 12 to the lag's own spread (RADAR_SIGMA).
+    Sentinel-1 revisits each track every 12 days in 2026 (one look in ~6 days
+    only where two tracks overlap), so the gap is not a constant."""
+    g = max(float(gap_days or 0), 0.0)
+    return float(np.sqrt(RADAR_SIGMA ** 2 + g * g / 12.0))
+
+
+def radar_emergence_detail(dates: list[date], vh_db: np.ndarray, cr_db: np.ndarray,
+                           ref: Optional[dict] = None, tracks: Optional[list[str]] = None) -> dict:
+    """Radar evidence for one field: the merged emergence (radar_emergence), the
+    look before it and the gap between them, and looks and emergence per orbit
+    track. Tracks are reported, not voted: the cross-ratio cancels most of the
+    incidence difference, and one track alone often has too few looks."""
+    ref = ref or load_sar_reference()
+    vh = np.asarray(vh_db, float)
+    cr = np.asarray(cr_db, float)
+    ok = np.isfinite(vh) & np.isfinite(cr)
+    tracks = list(tracks) if tracks is not None else ["merged"] * len(dates)
+    valid = sorted((d, t) for d, t, k in zip(dates, tracks, ok) if k)
+    out: dict = {"looks": len(valid), "date": None, "previous_look": None, "gap_days": None,
+                 "crossing": None, "median_revisit_days": None, "tracks": []}
+    if len(valid) > 1:
+        gaps = np.diff([d.toordinal() for d, _ in valid])
+        out["median_revisit_days"] = float(np.median(gaps))
+    emerg = radar_emergence(dates, vh, cr, ref)
+    if emerg is not None:
+        before = [d for d, _ in valid if d < emerg]
+        out["date"] = emerg
+        out["crossing"] = emerg
+        if before:
+            out["previous_look"] = before[-1]
+            out["gap_days"] = (emerg - before[-1]).days
+            # The canopy signature switched on somewhere in (previous look, first canopy look];
+            # the lag (radar_lag) is to that switch, so the cue is dated at the interval's middle.
+            out["crossing"] = emerg - timedelta(days=out["gap_days"] // 2)
+    for t in sorted(set(tracks)):
+        sel = [i for i, x in enumerate(tracks) if x == t]
+        n_ok = int(ok[sel].sum()) if sel else 0
+        e = radar_emergence([dates[i] for i in sel], vh[sel], cr[sel], ref) if n_ok >= 3 else None
+        out["tracks"].append({"track": t, "looks": n_ok, "emergence": e})
+    return out
+
+
 # NDVI at which the radar canopy signature switches on: 50 % of looks at
 # NDVI 0.35-0.40 on labelled Marathwada parcels (radar look paired with an
 # optical look in the same 10-day bin, n ~ 18,000).

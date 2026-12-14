@@ -557,6 +557,8 @@ class MultiFarmAssessor:
             "raw_index": ra.get("raw_index"),
             "risk_category": ra.get("risk_category", cr.get("risk_category")),
             "confidence_gate": ra.get("confidence_gate"),
+            # Every discount the confidence gate applied, and why (WP4), so the console can show it.
+            "gate_penalties": ra.get("gate_penalties"),
             "sub_indices": self._sub_scalars(assessment),
             "reason_codes": (ra.get("reason_codes") or [])[:8],
         }

@@ -8,7 +8,15 @@
     POST /v1/parcels/{parcel_id}/verify      land-cover gate over the polygon (slow: satellite pull)
     GET  /v1/parcels/{parcel_id}/state       latest parcel state (WP7)
     GET  /v1/parcels/{parcel_id}/timeseries  every stored state, oldest first
-    GET  /v1/parcels/{parcel_id}/alerts      pest / disease risk windows (WP8; never detections)
+    GET  /v1/parcels/{parcel_id}/alerts      risk windows and weather exposure (WP8; never detections)
+    GET  /v1/parcels/{parcel_id}/signals     every published value in the signal envelope (S15)
+    GET  /v1/parcels/{parcel_id}/boundary-check        latest pixel-level boundary check + history (S18)
+    POST /v1/parcels/{parcel_id}/boundary-check/{check_id}/(accept|reject|ask-farmer)
+    GET  /v1/parcels/{parcel_id}/boundary-versions     the parcel's boundary history
+    GET  /v1/farm-monitoring/boundary-reviews          the review queue (suggested, undecided)
+    GET|POST /v1/webhooks                    alert.created subscriptions (WP8); DELETE /v1/webhooks/{id}
+    POST /v1/webhooks/{id}/test              a signed ping; GET /v1/webhooks/deliveries  the delivery log
+    POST /v1/webhooks/dispatch               retry pending alert.created deliveries now
     GET  /v1/parcels/{parcel_id}/rasters     archived GeoTIFFs per timestamp (Supabase bucket)
     GET  /v1/villages/{key}/baseline         village baseline (WP6); also /v1/villages/baseline?state=&district=&village=
     GET  /v1/parcels/{parcel_id}/rasters/{raster_id}/file
@@ -228,7 +236,7 @@ _SCORED_LOOKS = ("healthy", "mild", "moderate", "severe")
 _RISK_WINDOW_TYPES = ("pest_risk_window", "disease_risk_window")
 
 
-_SUMMARY_STATE_FIELDS = ("as_of", "season", "year", "stage", "das", "crop_observed", "pixel_class", "looks",
+_SUMMARY_STATE_FIELDS = ("as_of", "season", "year", "stage", "das", "crop_observed", "pixel_class", "looks", "boundary",
                          "last_clear_observation", "harvest_start", "harvest_end", "picks")
 
 
@@ -266,6 +274,8 @@ def _parcel_summary(parcel, latest: Optional[dict], alerts: list[dict], today: d
         "health_date": None if village_only or not scored else scored[-1].get("date"),
         "village_context": village_only,
         "last_clear_observation": _iso(latest.get("last_clear_observation")),
+        "boundary": {k: (latest.get("boundary") or {}).get(k) for k in ("status", "review_stage")}
+                    if latest.get("boundary") else None,
         "harvest_start": _iso(latest.get("harvest_start")),
         "harvest_end": _iso(latest.get("harvest_end")),
         "next_pick": next_pick,
@@ -438,8 +448,11 @@ def parcel_summary(parcel_id: str, x_tenant: Optional[str] = Header(default=None
     baseline = None
     if latest is not None:
         try:
+            from farm_monitoring.baseline_scope import scoped_baseline
+
             b = store.baselines.latest(village_key(parcel.lgd), latest.season, latest.year)
-            baseline = b.model_dump(mode="json", include={"as_of", "parcel_count", "village_condition", "onset"}) if b else None
+            baseline = scoped_baseline(b, _SCOPE.get(), {"as_of", "parcel_count", "village_condition", "onset",
+                                                          "drought", "cohort_scope"}) if b else None
         except Exception:  # noqa: BLE001
             baseline = None
     return {"farm": _out(parcel),
@@ -578,7 +591,75 @@ def parcel_alerts(parcel_id: str, active_on: Optional[date] = None, x_tenant: Op
             "note": "Weather and crop stage favour these; they are risk windows, not detections."}
 
 
-villages_router = APIRouter(prefix="/v1/villages", tags=["farm monitoring"])
+@router.get("/{parcel_id}/signals")
+def parcel_signals(parcel_id: str, x_tenant: Optional[str] = Header(default=None),
+                   store=Depends(get_storage)) -> Dict[str, Any]:
+    """S15: every value published for the parcel as one envelope (value, unit, period, support,
+    category, status, confidence, evidence, source, knowledge level, method version)."""
+    from fi_platform.storage import village_key
+
+    from farm_monitoring.signals import envelope
+
+    parcel = _owned(store, parcel_id, _tenant(x_tenant))
+    state = store.states.latest(parcel_id)
+    baseline = None
+    if state is not None:
+        try:
+            baseline = store.baselines.latest(village_key(parcel.lgd), state.season, state.year)
+        except Exception:  # noqa: BLE001
+            baseline = None
+    return envelope(parcel, state, store.alerts.for_parcel(parcel_id), baseline)
+
+
+class BoundaryDecisionIn(BaseModel):
+    note: Optional[str] = Field(default=None, max_length=500)
+    geometry: Optional[Dict[str, Any]] = None        # accept: a corrected line drawn by the person instead
+
+
+def _check_out(c, with_groups: bool = True) -> Dict[str, Any]:
+    return c.model_dump(mode="json", exclude=None if with_groups else {"groups"})
+
+
+@router.get("/{parcel_id}/boundary-check")
+def parcel_boundary_check(parcel_id: str, x_tenant: Optional[str] = Header(default=None),
+                          store=Depends(get_storage)) -> Dict[str, Any]:
+    """S18: the latest pixel-level check of the parcel's line (with pixel groups) and earlier checks.
+    A check only suggests; the boundary changes only when a person accepts."""
+    parcel = _owned(store, parcel_id, _tenant(x_tenant))
+    checks = store.boundary_checks.for_subject(parcel_id, limit=20)
+    return {"parcel_id": parcel_id, "boundary_version": parcel.boundary_version,
+            "latest": _check_out(checks[0]) if checks else None,
+            "history": [_check_out(c, with_groups=False) for c in checks[1:]],
+            "note": "Suggestions only: a boundary changes when a person accepts it."}
+
+
+@router.post("/{parcel_id}/boundary-check/{check_id}/{action}")
+def decide_parcel_boundary(parcel_id: str, check_id: str, action: str, body: BoundaryDecisionIn,
+                           x_tenant: Optional[str] = Header(default=None), store=Depends(get_storage)) -> Dict[str, Any]:
+    from farm_monitoring.registry.service import RegistrationError, decide_boundary_check
+
+    decision = {"accept": "accepted", "reject": "rejected", "ask-farmer": "asked_farmer"}.get(action)
+    if decision is None:
+        raise HTTPException(status_code=404, detail="action must be accept, reject or ask-farmer")
+    _owned(store, parcel_id, _tenant(x_tenant))
+    try:
+        return decide_boundary_check(parcel_id, check_id, store, decision=decision, decided_by=_SCOPE.get().user,
+                                     note=body.note, geometry=body.geometry)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="boundary check not found for this parcel") from exc
+    except RegistrationError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.get("/{parcel_id}/boundary-versions")
+def parcel_boundary_versions(parcel_id: str, x_tenant: Optional[str] = Header(default=None),
+                             store=Depends(get_storage)) -> Dict[str, Any]:
+    parcel = _owned(store, parcel_id, _tenant(x_tenant))
+    rows = [v.model_dump(mode="json") for v in store.boundary_versions.for_parcel(parcel_id)]
+    return {"parcel_id": parcel_id, "current": parcel.boundary_version, "versions": rows}
+
+
+villages_router = APIRouter(prefix="/v1/villages", tags=["farm monitoring"], dependencies=[Depends(_read_scope)])
 
 
 @villages_router.get("/baseline")
@@ -597,10 +678,13 @@ def village_baseline_by_name(state: Optional[str] = None, district: Optional[str
 def village_baseline(key: str, season: Optional[str] = None, year: Optional[int] = None,
                      as_of: Optional[date] = None, store=Depends(get_storage)) -> Dict[str, Any]:
     """WP6: the village's season context (curve vs 2019-2025 normal, onset, cohort). Latest on or before as_of."""
+    from farm_monitoring.baseline_scope import scoped_baseline
+
     baseline = store.baselines.latest(key, season, year, on_or_before=as_of)
     if baseline is None:
         raise HTTPException(status_code=404, detail="no baseline for this village yet: run the parcel state updater")
-    return baseline.model_dump(mode="json")
+    # D-2: village context for every caller; the parcel cohort only from the caller's own parcels.
+    return scoped_baseline(baseline, _SCOPE.get())
 
 
 class RunIn(BaseModel):
@@ -702,6 +786,21 @@ def latest_run(parcel_id: str = Query(..., min_length=3, max_length=80),
     return {"run": _public(runs[-1]) if runs else None}
 
 
+@status_router.get("/boundary-reviews")
+def boundary_reviews(limit: int = Query(200, ge=1, le=500), x_tenant: Optional[str] = Header(default=None),
+                     store=Depends(get_storage)) -> Dict[str, Any]:
+    """S18 review queue: boundary findings two runs agreed on, not yet decided, on parcels this login sees."""
+    rows = []
+    for c in store.boundary_checks.review_queue(_tenant(x_tenant), limit=limit):
+        parcel = store.parcels.get(c.parcel_id) if c.parcel_id else None
+        if parcel is None or not _visible(parcel):
+            continue
+        rows.append({**_check_out(c, with_groups=False), "farm_code": parcel.farm_code,
+                     "farmer_name": parcel.farmer_name, "village": parcel.lgd.village,
+                     "declared_crop": parcel.declared_crop})
+    return {"reviews": rows, "count": len(rows)}
+
+
 @status_router.get("/crops")
 def crop_catalog() -> Dict[str, Any]:
     """Crops the Knowledge Library has packs for, with the local names a search can match."""
@@ -741,7 +840,94 @@ def storage_status() -> Dict[str, Any]:
     }
 
 
+# ------------------------------------------------------------------ webhooks (WP8)
+webhooks_router = APIRouter(prefix="/v1/webhooks", tags=["webhooks"], dependencies=[Depends(_read_scope)])
+
+
+def get_webhook_sender():
+    """None = real HTTPS delivery; tests override with a fake sender."""
+    return None
+
+
+class WebhookIn(BaseModel):
+    url: str = Field(min_length=8, max_length=500)
+    description: Optional[str] = Field(default=None, max_length=200)
+    events: list[str] = Field(default_factory=lambda: ["alert.created"])
+
+
+def _hook_out(h) -> Dict[str, Any]:
+    d = h.model_dump(mode="json", exclude={"secret"})
+    d["secret_hint"] = h.secret[:10] + "…"
+    return d
+
+
+@webhooks_router.get("")
+def list_webhooks(x_tenant: Optional[str] = Header(default=None), store=Depends(get_storage)) -> Dict[str, Any]:
+    hooks = store.webhooks.for_tenant(_tenant(x_tenant), active_only=False)
+    return {"webhooks": [_hook_out(h) for h in hooks], "count": len(hooks),
+            "signature": "X-FI-Signature: sha256=HMAC_SHA256(secret, '<X-FI-Timestamp>.<raw body>')"}
+
+
+@webhooks_router.post("", status_code=201)
+def create_webhook(body: WebhookIn, x_tenant: Optional[str] = Header(default=None),
+                   store=Depends(get_storage)) -> Dict[str, Any]:
+    from fi_platform.storage import WebhookSubscription
+
+    from farm_monitoring import webhooks as wh
+
+    try:
+        wh.check_url(body.url)
+    except wh.WebhookUrlError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    bad = [e for e in body.events if e != wh.EVENT_ALERT_CREATED]
+    if bad:
+        raise HTTPException(status_code=400, detail=f"unknown events: {', '.join(bad)}")
+    hook = store.webhooks.put(WebhookSubscription(tenant=_tenant(x_tenant), url=body.url, secret=wh.new_secret(),
+                                                  events=body.events, description=body.description,
+                                                  created_by=_SCOPE.get().user))
+    return {**_hook_out(hook), "secret": hook.secret,
+            "note": "Store this secret now: it is shown only once. Verify X-FI-Signature with it."}
+
+
+@webhooks_router.delete("/{webhook_id}")
+def delete_webhook(webhook_id: str, x_tenant: Optional[str] = Header(default=None),
+                   store=Depends(get_storage)) -> Dict[str, Any]:
+    hook = store.webhooks.get(webhook_id)
+    if hook is None or hook.tenant != _tenant(x_tenant):
+        raise HTTPException(status_code=404, detail="webhook not found")
+    store.webhooks.deactivate(webhook_id)
+    return {"webhook_id": webhook_id, "active": False}
+
+
+@webhooks_router.post("/{webhook_id}/test")
+def test_webhook(webhook_id: str, x_tenant: Optional[str] = Header(default=None), store=Depends(get_storage),
+                 sender=Depends(get_webhook_sender)) -> Dict[str, Any]:
+    from farm_monitoring import webhooks as wh
+
+    hook = store.webhooks.get(webhook_id)
+    if hook is None or hook.tenant != _tenant(x_tenant) or not hook.active:
+        raise HTTPException(status_code=404, detail="webhook not found")
+    return wh.send_ping(store, hook, sender=sender).model_dump(mode="json")
+
+
+@webhooks_router.get("/deliveries")
+def webhook_deliveries(status: Optional[str] = Query(None, pattern="^(pending|delivered|failed)$"),
+                       limit: int = Query(100, ge=1, le=500), x_tenant: Optional[str] = Header(default=None),
+                       store=Depends(get_storage)) -> Dict[str, Any]:
+    rows = store.deliveries.for_tenant(_tenant(x_tenant), limit=limit, status=status)
+    return {"deliveries": [d.model_dump(mode="json") for d in rows], "count": len(rows)}
+
+
+@webhooks_router.post("/dispatch")
+def dispatch_webhooks(x_tenant: Optional[str] = Header(default=None), store=Depends(get_storage),
+                      sender=Depends(get_webhook_sender)) -> Dict[str, Any]:
+    from farm_monitoring import webhooks as wh
+
+    return wh.dispatch_pending(store, _tenant(x_tenant), sender=sender)
+
+
 routes = APIRouter()
 routes.include_router(router)
 routes.include_router(status_router)
 routes.include_router(villages_router)
+routes.include_router(webhooks_router)

@@ -1,5 +1,12 @@
 /** Farm Monitoring shapes, as the gateway returns them (backend/farm_monitoring/api.py). */
 
+import type { VillageCondition } from '../../components/village/VillageNormalChart';
+import type { DroughtPanelData } from '../../components/village/DroughtPanel';
+import type { SowingEvidenceData } from '../../components/sowing/SowingEvidence';
+import type { YieldEstimate } from '../../components/yield/YieldEstimators';
+
+export type { VillageCondition };
+
 export interface ParcelView {
   parcel_id: string;
   external_ref?: string | null;
@@ -45,6 +52,8 @@ export interface ParcelSummary {
   harvest_start?: string | null;
   harvest_end?: string | null;
   next_pick?: { pick: number; expected: string; status: string } | null;
+  /** Boundary check (S18) of the latest run. */
+  boundary?: { status?: string | null; review_stage?: string | null } | null;
 }
 
 export type SowingType = 'direct_sowing' | 'transplanting' | 'ratoon';
@@ -151,12 +160,15 @@ export interface ParcelState {
   looks?: StressLook[];
   weather?: ParcelWeather;
   sowing_model?: SowingModel;
-  yield_estimate?: {
-    basis?: string; yield_index?: number | null; index_p10?: number; index_p90?: number;
-    yield_t_ha?: number | null; yield_p10?: number; yield_p90?: number; observed_window_share?: number;
-    label?: string; note?: string;
-  };
-  knowledge?: Record<string, unknown>;
+  /** Anchored / reference index, the radiation-use line (S7) and their median when both give t/ha. */
+  yield_estimate?: YieldEstimate;
+  knowledge?: KnowledgeProvenance;
+  /** Thermal time (S6): growing degree days since sowing, base temperature, stage clock (das / gdd). */
+  phenology_clock?: { clock?: 'das' | 'gdd' | string; base_temp_c?: number | null; gdd_since_sowing?: number | null; sowing?: string | null };
+  /** Boundary check (S18) of this run: status, review stage, pixels used. */
+  boundary?: { check_id?: string; status?: string; review_stage?: string; effective_pixels?: number; inside_pixels?: number; boundary_version?: number };
+  /** Water adequacy (S14) from the village water balance: WRSI since sowing, MAI last 4 weeks, soil capacity used. */
+  water?: { awc_mm?: number | null; kc?: number | null; awc_scope?: string | null; awc_source?: string | null; wrsi_pct?: number | null; mai_4w_pct?: number | null };
   created_at?: string;
 }
 
@@ -171,17 +183,61 @@ export interface ParcelAlert {
   evidence?: Record<string, unknown>;
   note?: string;
   rule_id?: string | null;
+  /** When the alert.created webhook reached every subscription (WP8). */
+  delivered_at?: string | null;
 }
 
+/** GET villages/baseline (WP6): the village's season context from the latest monitoring run. */
 export interface VillageBaseline {
+  baseline_id?: string;
   village_key: string;
+  lgd?: { state?: string | null; district?: string | null; taluka?: string | null; village?: string | null; village_code?: string | null };
   as_of: string;
   season: string;
   year: number;
-  parcel_count: number;
-  village_condition?: { status?: string; note?: string } | null;
-  onset?: { date?: string | null } | null;
-  cohort?: Record<string, { n: number; sowing?: { p50?: string | null } }>;
+  run_id?: string;
+  /** Monitored farms the caller may see (D-2); null when the cohort is withheld. */
+  parcel_count: number | null;
+  /** D-2: whose farms the cohort covers: all (Super Admin), yours (your organisation or your own farms), withheld. */
+  cohort_scope?: 'all' | 'yours' | 'withheld';
+  cohort_note?: string;
+  village_condition?: VillageCondition | null;
+  onset?: { date?: string | null; cumulative_mm?: number | null; false_starts?: Array<string | null>; note?: string | null } | null;
+  /** Per crop: monitored parcels, their sowing spread, stages, stress and record status. */
+  cohort?: Record<string, {
+    n: number;
+    sowing?: { p10?: string | null; p50?: string | null; p90?: string | null } | null;
+    stages?: Record<string, number>;
+    stress?: Record<string, number>;
+    status?: Record<string, number>;
+  }>;
+  risk_summary?: Record<string, unknown>;
+  knowledge?: KnowledgeProvenance;
+  /** Drought panel (S3 + S13): separate indicators, each with its own status. */
+  drought?: DroughtPanelData;
+  created_at?: string;
+}
+
+/** What the run knew (raster engine `EngineKnowledge.provenance`): the level that answered, per crop. */
+export interface KnowledgeProvenance {
+  zone_id?: string | null;
+  matched_by?: string | null;
+  state?: string | null;
+  season?: string | null;
+  crops?: Record<string, {
+    readiness?: string;
+    readiness_reason?: string;
+    season?: string;
+    pack_version?: string;
+    scopes?: string[];
+    /** DAS span whose canopy most decides yield, and the pack that set it (or generic_default). */
+    yield_window?: { das: [number, number]; source: string };
+    stage_clock?: string;
+    base_temp_c?: number | null;
+  }>;
+  onset_rule?: { source?: string; anchors_sowing?: boolean; [k: string]: unknown };
+  /** Village soil-water bucket parameters (place knowledge, site/water_balance.yaml). */
+  water_balance?: { awc_mm?: number; kc?: number; source?: string; status?: string; scope?: string; note?: string };
 }
 
 export interface StorageStatus {
@@ -263,6 +319,12 @@ export interface SowingModel {
   rise_seen?: number;
   note?: string;
   reason?: string;
+  /** The farmer's declared date checked against the canopy (state_updater.declared_sowing_check). */
+  declared_check?: { status: 'consistent' | 'corrected' | string; declared: string; observed: string; days?: number; note?: string };
+  transplanted_on?: string;
+  nursery_days?: number;
+  /** S9: rain onset, the satellite cues with their implied dates, satellite-only estimate, radar looks per track. */
+  evidence?: SowingEvidenceData;
 }
 
 /** One archived image of the farm (GET parcels/<id>/dashboard → frames). */
@@ -308,5 +370,5 @@ export interface FarmDashboard {
   legends: Record<string, RasterLegend>;
   /** The crop's expected stage calendar (backend stage_schedule.py); null on older backends. */
   stage_schedule?: Array<{ stage: string; start: string; end: string }> | null;
-  village: { as_of?: string; parcel_count?: number; village_condition?: { status?: string } | null; onset?: { date?: string | null } | null } | null;
+  village: { as_of?: string; parcel_count?: number; village_condition?: VillageCondition | null; onset?: { date?: string | null } | null; drought?: DroughtPanelData } | null;
 }

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import type { Document } from 'mongodb';
 import { connectToDatabase } from '../../../lib/mongodb';
 
 export async function GET(request: NextRequest) {
@@ -11,7 +12,7 @@ export async function GET(request: NextRequest) {
 
         const { db } = await connectToDatabase();
         
-        let responses: any[] = [];
+        let responses: Document[] = [];
         let totalCount = 0;
 
         if (type === 'all') {
